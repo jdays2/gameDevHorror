@@ -90,7 +90,7 @@ function gait(phase,t,d){
     }
     return {feet,world:v(dir.x*travel,dir.y*travel),sway,weight,opposition:opposition*dir.y*-1,drop}
 }
-function pose(id,e,t,d=0,bearing=0){
+function pose(id,e,t,d=0,bearing=0,game=false){
     let phase=['start','stop','turn'].includes(id)?id:'idle'
     if(['walk','search','track'].includes(id)) phase='walk'
     if(id==='run') phase='run'
@@ -207,10 +207,13 @@ function pose(id,e,t,d=0,bearing=0){
     const load=loadTime>=0?loadTime%.8:-1
     const cancel=(id==='interrupt'||id==='demo')&&loadTime>=.8&&loadTime<1.4&&t<12.6
     const insert=cancel?pulse(0,.22,.24,.6,load):pulse(0,.18,.57,.8,load)
-    const rack=35-18*keys((pumpTime-.16)/.69,[0,.02,.28,.79,1,1,.92,.66,.17,-.04,0])
+    const rack=(game?28:35)-18*keys((pumpTime-.16)/.69,[0,.02,.28,.79,1,1,.92,.66,.17,-.04,0])
     const brace=1-aiming+.45*hit+.8*reach+.58*fall
-    const pistol=lerp(at(19,10),at(8+19*brace,-56+26*brace+20*mag+14*recoil),pistolOut)
-    const gun=lerp(at(0,9),at(12+8*brace,-29+10*brace+11*recoil+33*fall),longOut)
+    // Player.prefab keeps the authoritative muzzle at (0.16, 0.63), scaled with the held weapon.
+    const shortGrip=game?v(16,-39):v(8,-56)
+    const longGrip=game?v(18.4,-48.4):v(12,-29)
+    const pistol=lerp(at(19,10),at(shortGrip.x+19*brace,shortGrip.y+26*brace+20*mag+14*recoil),pistolOut)
+    const gun=lerp(at(0,9),at(longGrip.x+8*brace,longGrip.y+10*brace+11*recoil+33*fall),longOut)
     const pa=yaw+1.13*(1-pistolOut)+.54*mag+.78*brace*pistolOut
     const ga=yaw-1.57*(1-longOut)+.38*insert+(.48*brace+.91*fall)*longOut
     const arc=sin(PI*longOut)
@@ -233,7 +236,7 @@ function pose(id,e,t,d=0,bearing=0){
         torchGrip=e>=2?pulse(0,.16,.64,.8,u):ease(0,.16,u)
     }
     const light=local(lamp,yaw,0,-14)
-    const muzzle=shot?local(gun,ga,0,-65):local(pistol,pa,0,-25)
+    const muzzle=shot?local(gun,ga,0,-65):local(pistol,pa,0,game?-24:-25)
     const cardPos=rotate(v(-27,-60),heading)
     const panelPos=rotate(v(-29,-67),heading)
     const cardHeld=id==='take'&&t>=.84&&t<1.6
@@ -265,7 +268,8 @@ function pose(id,e,t,d=0,bearing=0){
         const bend=clamp(1-dist(hand,shoulder)/77)
         const inUse=ease(0,14,dist(hand,empty))
         const freeElbow=at(s*(35-2*swing),5-18*swing)
-        const bent=local(lerp(shoulder,hand,.48),yaw,s*(5+8*bend),8+9*bend)
+        const support=longOut*(1-reach)*(1-fall)
+        const bent=local(lerp(shoulder,hand,.48),yaw,s*(5+8*bend+5*support),8+9*bend+3*support)
         const elbow=lerp(freeElbow,bent,Math.max(inUse,fall))
         const reachLength=dist(hand,elbow)
         const wrist=lerp(hand,elbow,Math.min(.65,6/Math.max(1,reachLength)))

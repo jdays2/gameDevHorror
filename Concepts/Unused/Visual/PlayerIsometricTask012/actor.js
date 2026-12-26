@@ -88,16 +88,39 @@ function brush(g){
     function sleeve({s,shoulder:a,elbow:b,wrist:c,hand,gloveAngle}){
         // Draw the distal hand and cuff under the near upper arm on the return swing.
         stamp(hand,gloveAngle,glove,-s,1)
-        stroke(b,c,13,ink)
-        stroke(b,c,11,teal)
-        stamp(c,gloveAngle,()=>box(-5.6,-1,11.2,4,1.5,shade,null))
-        stroke(a,b,16.8,ink)
-        stroke(a,b,14.7,teal)
+        // Stroke the perimeter of the whole sleeve before filling the fabric.
+        // The shoulder tapers to a common elbow radius, then narrows at the cuff.
+        function taper(p,q,r0,r1){
+            const angle=Math.atan2(q.y-p.y,q.x-p.x)
+            const left=angle-PI/2
+            const right=angle+PI/2
+            g.moveTo(p.x+cos(right)*r0,p.y+sin(right)*r0)
+            g.arc(p.x,p.y,r0,right,left+2*PI)
+            g.arc(q.x,q.y,r1,left,right)
+            g.closePath()
+        }
+        function fabric(extra,color){
+            g.beginPath()
+            taper(a,b,8.3+extra,6.8+extra)
+            taper(b,c,6.8+extra,5.15+extra)
+            g.fillStyle=color
+            g.fill()
+        }
+        fabric(1,ink)
+        fabric(0,teal)
+        stamp(c,gloveAngle,()=>box(-5.3,-1,10.6,4,1.5,shade,null))
+        // If the wrist folds under the shoulder the cuff disappears with it.
+        g.beginPath()
+        taper(a,b,8.3,6.8)
+        g.fillStyle=teal
+        g.fill()
+        g.save()
+        g.clip()
         const angle=Math.atan2(b.y-a.y,b.x-a.x)-PI/2
         stamp(a,angle,()=>{
-            path('M-8 4C-11 -4 -6 -10 1 -10Q10 -9 9 3L7 10Q0 12 -8 10Z',teal,null)
-            path('M-8 4Q-1 6 9 4L8 8Q1 10 -8 8Z',tape,null)
+            path('M-9 3Q-1 5 9 3L9 7Q1 9 -9 7Z',tape,null)
         })
+        g.restore()
     }
     function shoulderMount(r){
         stroke(r.strap,r.socket,8.4,ink)
@@ -130,10 +153,10 @@ function brush(g){
         box(-2.1,-63,4.2,45,1,'#536063',null)
         box(-3,-65,6,3,.6,black,null)
     }
-    function paint(r,rig=false){
+    function paint(r,rig=false,layer='all'){
         g.lineCap='round'
         g.lineJoin='round'
-        for(const {s,pos,rot,lift} of r.feet){
+        for(const {s,pos,rot,lift} of layer==='body'?[]:r.feet){
             const hip=v(s*10,0)
             const knee=lerp(hip,pos,.48)
             knee.x+=s*(1.3+lift*3)
@@ -144,6 +167,7 @@ function brush(g){
             stroke(knee,pos,12,shade)
             stamp(pos,rot+s*(.10+2.22*r.fall),boot,1,1-.17*lift)
         }
+        if(layer==='legs') return
         if(r.fall>.01) stroke(v(),r.core,32,shade)
         const shotgun=()=>stamp(r.gun,r.ga,()=>longGun(r.rack),1,.32+.68*r.longOut)
         const pistol=()=>stamp(r.pistol,r.pa,()=>handgun(4*r.recoil),1,.4+.6*r.pistolOut)

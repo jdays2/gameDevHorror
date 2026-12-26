@@ -17,6 +17,7 @@ async function run(){
         await page.goto(url+(mode==='ui'?'':'?export'))
         const save=(file,data)=>fs.writeFileSync(file,Buffer.from(data.split(',')[1],'base64'))
         await page.waitForFunction(()=>tiles.naturalWidth>0)
+        if(mode==='game') return await require('./game.cjs')(page,save)
         if(mode==='hands') return await require('./check-hands.cjs')(page,dir,val)
         if(mode==='reel') return await require('./reel.cjs')(page,dir)
         if(mode==='atlas') return await require('./atlas.cjs')(page,dir,val,save)
