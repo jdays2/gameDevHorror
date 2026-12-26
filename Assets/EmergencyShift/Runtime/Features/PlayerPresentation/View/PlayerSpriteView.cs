@@ -11,7 +11,12 @@ namespace EmergencyShift.Features.PlayerPresentation.View
         [SerializeField] private PlayerSpriteSet sprites;
         [SerializeField] private SpriteRenderer torso;
         [SerializeField] private SpriteRenderer boots;
+        [SerializeField] private SpriteRenderer hood;
+        [SerializeField] private SpriteRenderer lens;
+        [SerializeField] private Sprite bareHood;
+        [SerializeField] private Sprite fittedHood;
         [SerializeField] private Transform weaponPivot;
+        private PlayerAim2D aim;
         private PlayerWeapon2D weapon;
         private Flashlight2D lightSource;
         private PlayerLife2D life;
@@ -31,6 +36,7 @@ namespace EmergencyShift.Features.PlayerPresentation.View
         private void Awake()
         {
             sprites.Validate();
+            aim = GetComponent<PlayerAim2D>();
             weapon = GetComponent<PlayerWeapon2D>();
             lightSource = GetComponent<Flashlight2D>();
             life = GetComponent<PlayerLife2D>();
@@ -62,6 +68,11 @@ namespace EmergencyShift.Features.PlayerPresentation.View
 
         private void LateUpdate()
         {
+            hood.enabled = !life.IsDead;
+            hood.color = torso.color;
+            hood.sprite = lightSource.IsOwned ? fittedHood : bareHood;
+            lens.enabled = hood.enabled && lightSource.IsOwned && lightSource.IsOn;
+
             float delta = Time.deltaTime;
             if (delta <= 0)
             {
@@ -91,9 +102,12 @@ namespace EmergencyShift.Features.PlayerPresentation.View
             }
 
             Vector2 forward = lightSource.Direction;
-            if (weapon.HasWeapon)
+            // Rotate the suit with the hood. Only the lateral muzzle offset adds a small angle.
+            if (weapon.HasWeapon && weapon.HasForwardAim && aim != null && aim.HasTarget)
             {
-                forward = weaponPivot.up;
+                Vector2 target = aim.WorldPoint - (Vector2)weaponPivot.position;
+                float correction = Vector2.SignedAngle(target, weaponPivot.up);
+                forward = Quaternion.Euler(0, 0, correction) * forward;
             }
 
             torso.transform.rotation = Quaternion.FromToRotation(Vector3.up, forward);
@@ -229,6 +243,12 @@ namespace EmergencyShift.Features.PlayerPresentation.View
             }
 
             PoseSet pose = current.Select(lit);
+            if (kind == PickupKind.Flashlight)
+            {
+                Begin(current.Lamp);
+                return;
+            }
+
             Begin(kind == PickupKind.AccessCard ? pose.Pickup : pose.Reach);
         }
     }

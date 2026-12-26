@@ -1,4 +1,4 @@
-// Reproducible two-layer export for the existing Player prefab, outside Assets.
+// Reproducible layered export for the existing Player prefab, outside Assets.
 const path=require('node:path')
 const fs=require('node:fs')
 module.exports=async function bake(page,save){
@@ -24,6 +24,7 @@ module.exports=async function bake(page,save){
             add('Reload',g>=4?'load':'reload',g,g>=4?.8:1.4,g>=4?16:28)
         }
     }
+    for(const part of ['Hood','HoodMounted','Lens','HeadlampPickup']) add(part,'idle',-2,0,1)
     const width=448,height=448,capacity=400,ppu=176
     const sheets=[]
     for(const c of clips){
@@ -53,7 +54,7 @@ module.exports=async function bake(page,save){
             let margin=100
             let muzzleError=0
             for(const c of sheet.clips){
-                const legs=c.gear<0
+                const legs=c.gear===-1
                 const layer=legs?'legs':c.name==='Fall'?'all':'body'
                 let index=c.start
                 for(const d of c.dirs){
@@ -66,21 +67,18 @@ module.exports=async function bake(page,save){
                             const socket=c.gear>=4?v(18.4,-113.4):v(16,-63)
                             muzzleError=Math.max(muzzleError,dist(r.muzzle,socket))
                         }
-                        if(legs&&c.action==='walk'){
+                        if(c.name==='Gather'){
                             for(const f of r.feet){
-                                const base=v(f.s*11,f.s*(1+14*Math.abs(sin(PI*d/4))))
-                                f.pos=lerp(base,f.pos,1.39)
-                                if(c.name==='Gather'){
-                                    f.pos=lerp(v(f.s*11,f.s),f.pos,.48)
-                                    f.lift*=.48
-                                }
+                                f.pos=lerp(v(f.s*8,f.s),f.pos,.48)
+                                f.lift*=.48
                             }
                         }
                         art.resetTransform()
                         art.clearRect(0,0,hi.width,hi.height)
                         art.translate(hi.width/2,hi.height/2)
                         art.scale(2*ppu/100,2*ppu/100)
-                        pen.paint(r,false,layer)
+                        if(c.gear===-2) pen.accessory(c.name)
+                        else pen.paint(r,false,layer)
                         g.clearRect(0,0,width,height)
                         g.drawImage(hi,0,0,width,height)
                         const bytes=g.getImageData(0,0,width,height).data
@@ -121,7 +119,7 @@ module.exports=async function bake(page,save){
             }
             if(y+row>4096) throw Error('Atlas too tall: '+(y+row))
             board.width=4096
-            board.height=y+row
+            board.height=Math.max(y+row,[1276,2364,2680,2736][Number(sheet.name.at(-1))])
             for(const part of parts){
                 const [x,y]=rects[part.index]
                 g.putImageData(part.image,x,y)
@@ -163,7 +161,7 @@ module.exports=async function bake(page,save){
                     draw.drawImage(planes[k],x,y,w,h,-px*scale,-py*scale,w*scale,h*scale)
                 }
                 if(j===0){
-                    draw.scale(1.55,1.55)
+                    draw.scale(1.25,1.25)
                     draw.rotate(.8)
                 }
                 if(j===1) draw.rotate(Math.PI*.5)
@@ -172,6 +170,7 @@ module.exports=async function bake(page,save){
                 if(j===0) paint('Walk',gear,0)
                 if(j===1) paint(gear<2?'Reach':'Reload',gear,7)
                 if(j===2) paint(gear<2?'Idle':'Fire',gear,0)
+                if(j<3) paint(gear%2?'HoodMounted':'Hood',-2,0)
                 if(j===3) paint('Fall',gear,23)
                 draw.restore()
             }

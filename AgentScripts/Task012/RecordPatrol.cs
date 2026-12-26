@@ -48,11 +48,16 @@ public static class RecordPatrol
         var feet = player.GetComponent<PlayerFootsteps2D>();
         var upper = player.transform.Find("Capsule visual").GetComponent<SpriteRenderer>();
         var lower = upper.transform.Find("Walking legs").GetComponent<SpriteRenderer>();
+        var hood = player.transform.Find("Flashlight aim").GetComponent<SpriteRenderer>();
+        var lens = hood.transform.Find("Flashlight beam").GetComponent<SpriteRenderer>();
+        var view = new SerializedObject(player.GetComponent("PlayerSpriteView"));
+        var fitted = (Sprite)view.FindProperty("fittedHood").objectReferenceValue;
+        var bare = (Sprite)view.FindProperty("bareHood").objectReferenceValue;
         var muzzle = player.transform.Find("Weapon aim/Muzzle");
         var pistol = AssetDatabase.LoadAssetAtPath<WeaponDefinition>("Assets/EmergencyShift/Data/Weapons/PistolDefinition.asset");
         var pump = AssetDatabase.LoadAssetAtPath<WeaponDefinition>("Assets/EmergencyShift/Data/Weapons/PumpShotgun.asset");
         var input = new Input();
-        var log = new List<string> { "frame,x,y,step,phase,upper,lower,weapon,state,loaded,shots,light" };
+        var log = new List<string> { "frame,x,y,step,phase,upper,lower,weapon,state,loaded,shots,light,owned,hood,lens,offset,twist" };
         string dir = Path.GetFullPath("Temp/Task012Frames");
         Directory.CreateDirectory(dir);
         float delta = Time.captureDeltaTime;
@@ -81,6 +86,7 @@ public static class RecordPatrol
             var area = new Rect((Screen.width - width) / 2, (Screen.height - height) / 2, width, height);
             int firstStep = feet.StepsPlayed;
             int shots = weapon.ShotsFired;
+            float worstTwist = 0;
             for (int frame = 0; frame < 234; frame++)
             {
                 if (frame == 12)
@@ -96,6 +102,10 @@ public static class RecordPatrol
                     light.Acquire();
                     light.SetPower(true);
                 }
+                if (frame == 66 || frame == 73)
+                {
+                    light.Toggle();
+                }
                 if (frame == 76)
                 {
                     weapon.Acquire(24, pistol);
@@ -104,6 +114,10 @@ public static class RecordPatrol
                 if (frame == 54 || frame == 102)
                 {
                     input.Movement = Vector2.up;
+                }
+                if (frame == 99)
+                {
+                    aim.SetScriptedTarget((Vector2)player.transform.position + Vector2.down * 8);
                 }
                 if (frame == 99 || frame == 174 || frame == 206)
                 {
@@ -126,21 +140,56 @@ public static class RecordPatrol
                     weapon.TryEquip(pump.SelectionSlot);
                 }
 
+                if (frame >= 83 && frame < 99)
+                {
+                    Vector2 bearing = frame < 88 ? Vector2.right : Vector2.left;
+                    if (frame >= 93)
+                    {
+                        bearing = Vector2.up;
+                    }
+
+                    aim.SetScriptedTarget((Vector2)player.transform.position + bearing * 8);
+                }
+
                 if (frame > 131)
                 {
                     aim.SetScriptedTarget((Vector2)player.transform.position + new Vector2(-5, 7));
                 }
 
                 await Awaitable.EndOfFrameAsync();
+                float twist = Vector2.Angle(upper.transform.up, hood.transform.up);
+                worstTwist = Mathf.Max(worstTwist, twist);
+                if (twist > 2f)
+                {
+                    throw new InvalidOperationException("Head lag at " + frame + " degrees " + twist);
+                }
+
+                if (frame == 99 || frame == 174 || frame == 206)
+                {
+                    if (Vector2.Angle(upper.transform.up, muzzle.parent.up) > .1f)
+                    {
+                        throw new InvalidOperationException("Wrong shot bearing at " + frame);
+                    }
+                }
+                float offset = Vector2.Distance(light.Origin, lens.transform.position);
+                var expected = light.IsOwned ? fitted : bare;
+                if (offset > .0001f || hood.sprite != expected || lens.enabled != light.IsOn ||
+                    Vector2.Dot(hood.transform.up, light.Direction) < .9999f ||
+                    Vector2.Distance(hood.transform.TransformPoint(0, .18f, 0), light.Origin) > .0001f ||
+                    upper.sharedMaterial.name != "FlatLit" || lower.sharedMaterial != upper.sharedMaterial ||
+                    hood.sharedMaterial != upper.sharedMaterial)
+                {
+                    throw new InvalidOperationException("Light or layer mismatch on frame " + frame);
+                }
                 capture.ReadPixels(area, 0, 0, false);
                 File.WriteAllBytes(Path.Combine(dir, frame.ToString("D4") + ".jpg"), capture.EncodeToJPG(94));
                 Vector3 point = player.transform.position;
-                log.Add(FormattableString.Invariant($"{frame},{point.x:F3},{point.y:F3},{feet.StepsPlayed},{feet.StridePhase:F3},{upper.sprite.name},{lower.sprite.name},{weapon.HasWeapon},{weapon.Phase},{weapon.LoadedAmmo},{weapon.ShotsFired},{light.IsOn}"));
+                log.Add(FormattableString.Invariant($"{frame},{point.x:F3},{point.y:F3},{feet.StepsPlayed},{feet.StridePhase:F3},{upper.sprite.name},{lower.sprite.name},{weapon.HasWeapon},{weapon.Phase},{weapon.LoadedAmmo},{weapon.ShotsFired},{light.IsOn},{light.IsOwned},{hood.sprite.name},{lens.enabled},{offset:F6},{twist:F3}"));
             }
 
             File.WriteAllLines("Docs/Validation/PlayerIsometricTask012/Play.csv", log);
             return scene.name + " " + width + "x" + height + " shots " + (weapon.ShotsFired - shots) +
-                " steps " + (feet.StepsPlayed - firstStep) + " muzzle delta " + worst;
+                " steps " + (feet.StepsPlayed - firstStep) + " muzzle delta " + worst + " max twist " + worstTwist;
         }
         finally
         {

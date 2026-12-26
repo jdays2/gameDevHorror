@@ -85,6 +85,25 @@ namespace EmergencyShift.Tests
             Assert.That(root.GetComponent<CapsuleCollider2D>().size, Is.EqualTo(new Vector2(.56f, .88f)));
             var body = root.transform.Find("Capsule visual").GetComponent<SpriteRenderer>();
             var feet = body.transform.Find("Walking legs").GetComponent<SpriteRenderer>();
+            Material lit = AssetDatabase.LoadAssetAtPath<Material>("Assets/EmergencyShift/Materials/Shared/FlatLit.mat");
+            var hood = root.transform.Find("Flashlight aim").GetComponent<SpriteRenderer>();
+            var lens = hood.transform.Find("Flashlight beam").GetComponent<SpriteRenderer>();
+            Assert.That(lit, Is.Not.Null);
+            foreach (SpriteRenderer part in new[] { body, feet, hood })
+            {
+                Assert.That(part.sharedMaterial, Is.EqualTo(lit));
+                Assert.That(part.sprite, Is.Not.Null);
+            }
+
+            Assert.That(hood.sortingOrder, Is.GreaterThan(body.sortingOrder));
+            Assert.That(lens.sortingOrder, Is.GreaterThan(hood.sortingOrder));
+            Assert.That(lens.enabled, Is.False);
+            Assert.That(lens.transform.localPosition, Is.EqualTo(new Vector3(0, .18f, 0)));
+            Assert.That(lens.sprite.bounds.center.magnitude, Is.LessThan(.01f));
+            var item = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/EmergencyShift/Prefabs/Loot/FlashlightPickup.prefab");
+            var drop = item.transform.Find("Flashlight body").GetComponent<SpriteRenderer>();
+            Assert.That(drop.sprite, Is.Not.Null);
+            Assert.That(drop.sharedMaterial, Is.EqualTo(lit));
             Assert.That(feet.sortingOrder, Is.LessThan(body.sortingOrder));
             Assert.That(feet.sprite, Is.EqualTo(set.Rest));
             Transform pivot = root.transform.Find("Weapon aim");

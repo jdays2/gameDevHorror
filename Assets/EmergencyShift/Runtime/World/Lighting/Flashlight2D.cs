@@ -160,6 +160,9 @@ namespace EmergencyShift
             RequireAim().Snap(worldPoint);
         }
 
+        // Complete a fast turn on the shot frame without taking control of mouse input.
+        internal void AlignToShot(Vector2 target) => RequireAim().Snap(target);
+
         public bool Illuminates(Vector2 worldPoint, LayerMask blockingGeometry)
         {
             Vector2 origin = Origin;

@@ -45,7 +45,10 @@ async function run(){
                                 for(const x of [-2.7,0,2.7]){
                                     const offset=4*((470-y*7)*170+85+Math.round(x*7))
                                     const [red,green,blue,alpha]=data.subarray(offset,offset+4)
-                                    if(alpha!==255||red>blue||red>green||Math.abs(red-(x===0?83:28))>14) obstructions++
+                                    // The steel band covers exactly six rows along the barrel.
+                                    const metal=y>35&&y<=41?62:83
+                                    const expected=x===0?metal:28
+                                    if(alpha!==255||red>blue||red>green||Math.abs(red-expected)>14) obstructions++
                                     samples++
                                 }
                             }

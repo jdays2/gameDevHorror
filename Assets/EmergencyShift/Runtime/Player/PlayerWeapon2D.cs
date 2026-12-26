@@ -347,6 +347,11 @@ namespace EmergencyShift
         {
             Vector2 origin = plan.Request.Origin;
             Vector2 direction = plan.Request.Direction;
+            if (aim != null && aim.HasTarget)
+            {
+                flashlight.AlignToShot(plan.Request.Target);
+            }
+
             ShotFired?.Invoke();
             if (plan.EjectsOnShot)
             {

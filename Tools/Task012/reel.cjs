@@ -73,7 +73,7 @@ module.exports=async function reel(page,dir){
                     g.font='bold 18px Arial'
                     g.fillStyle='#ecdfc8'
                     g.textAlign='center'
-                    const labels=window.pace?['Ходьба','Ходьба с фонарём','Бег для сравнения']:window.hands?['Свободные руки','Фиксация на лямке','Двуручный хват']:['Шаг с фонарём','Отход с прицелом','Выстрел и помпа']
+                    const labels=window.pace?['Ходьба','Ходьба с фонарём','Бег для сравнения']:window.hands?['Свободные руки','Налобный фонарь','Двуручный хват']:['Шаг с фонарём','Отход с прицелом','Выстрел и помпа']
                     g.fillText(labels[j],x+160,279)
                 }
                 return cvs.toDataURL()

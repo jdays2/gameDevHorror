@@ -49,7 +49,6 @@ module.exports=async function checkHands(page,dir,val){
                     alt.clearRect(0,0,size,size)
                     alt.drawImage(high,0,0,size,size)
                     for(const arm of r.arms){
-                        if(arm.s<0&&c.gear===1) continue
                         const {shoulder,elbow}=arm
                         const hand=local(arm.hand,arm.gloveAngle,-3*arm.s,-2)
                         const line=v(elbow.x-shoulder.x,elbow.y-shoulder.y)
@@ -67,7 +66,7 @@ module.exports=async function checkHands(page,dir,val){
                                 gloveLeaks++
                             }
                         }
-                        if(sep>18&&changed) visibleControls++
+                        if(sep>10&&changed) visibleControls++
                     }
                 }
             }

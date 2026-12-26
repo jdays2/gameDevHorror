@@ -1,5 +1,5 @@
 "use strict";
-const equipment=['Свободные руки','Ручной фонарь','Пистолет','Пистолет + свет','Дробовик','Дробовик + свет']
+const equipment=['Свободные руки','Налобный фонарь','Пистолет','Пистолет + свет','Дробовик','Дробовик + свет']
 // Base actions, durations in seconds, allowed loadouts and loop flag.
 const stepSeconds=.45
 const actions={
@@ -11,11 +11,11 @@ const actions={
     stop:['Остановка',stepSeconds],
     turn:['Поворот на 90°',.9],
     search:['Осмотр на ходу',6*stepSeconds,null,true],
-    draw:['Достать фонарь',.8,[0,2,4]],
+    draw:['Надеть фонарь',.8,[0,2,4]],
     on:['Включить',.48,[1,3,5]],
     direct:['Направить свет',1.8,[1,3,5]],
     off:['Выключить',.48,[1,3,5]],
-    tuck:['Убрать фонарь',.8,[1,3,5]],
+    tuck:['Снять фонарь',.8,[1,3,5]],
     take:['Поднять карту',1.8],
     use:['Панель двери',1.2],
     swap:['Смена оружия',1.8],
@@ -36,7 +36,7 @@ function duration(id,e){
     return actions[id][1]
 }
 // Hand-keyed step accents at heel strike, loading, passing and push-off.
-const strideLength=56
+const strideLength=29
 function keys(u,values){
     const f=clamp(u)*(values.length-1)
     const i=Math.floor(f)
@@ -44,11 +44,11 @@ function keys(u,values){
 }
 function gait(phase,t,d){
     const running=phase==='run'
-    const a=PI*d/4, dir=v(sin(a),-cos(a)), step=running?70:strideLength
+    const a=PI*d/4, dir=v(sin(a),-cos(a)), step=running?38:strideLength
     let travel=0,weight=0,sway=0,opposition=0,drop=0
     const feet=[]
     for(const s of [-1,1]){
-        const base=v(s*11,s*(1+14*Math.abs(dir.x)))
+        const base=v(s*8,s*(1+6*Math.abs(dir.x)))
         let lift=0,f=0,rot=0
         if(phase==='walk'||running){
             const u=t/(running?.3:stepSeconds)
@@ -85,7 +85,7 @@ function gait(phase,t,d){
             rot=PI*.5*ease(0,1,u)
             lift=sin(PI*u)**2
         }
-        const pos=add(rotate(base,phase==='turn'?rot:0),v(f*dir.x+s*4*lift,f*dir.y))
+        const pos=add(rotate(base,phase==='turn'?rot:0),v(f*dir.x+s*2.5*lift,f*dir.y))
         feet.push({s,pos,lift,rot})
     }
     return {feet,world:v(dir.x*travel,dir.y*travel),sway,weight,opposition:opposition*dir.y*-1,drop}
@@ -96,7 +96,7 @@ function pose(id,e,t,d=0,bearing=0,game=false){
     if(id==='run') phase='run'
     let time=t, heading=bearing, pistolOut=+(e===2||e===3), longOut=+(e>=4)
     let lit=e%2, lampOut=lit, aiming=1, recoilTime=-1, pumpTime=-1
-    let magTime=-1,loadTime=-1, reach=0, moveLamp=0, worldOffset=0
+    let magTime=-1,loadTime=-1, reach=0, worldOffset=0
     let label=actions[id][0]
     const life=duration(id,e)
     const transition=id==='start'||id==='stop'
@@ -135,7 +135,6 @@ function pose(id,e,t,d=0,bearing=0,game=false){
         heading+=.49*pulse(1.65,2.15,5.1,6.7,t)
         pistolOut=pulse(2.7,3.6,7.2,8.1,t)
         longOut=pulse(8.1,9,13.4,14.3,t)
-        moveLamp=pulse(2.19,2.96,14.2,15.05,t)
         if(t>=4.5&&t<5.1) recoilTime=t-4.5
         if(t>=5.1&&t<=6.5) magTime=t-5.1
         for(const shot of [9.24,11.6]){
@@ -163,17 +162,15 @@ function pose(id,e,t,d=0,bearing=0,game=false){
             longOut=1-ease(0,.9,t)
             pistolOut=ease(.9,1.8,t)
         }
-        moveLamp=e<2?ease(.01,.5,t):1
     }
     if(id==='stow'){
         pistolOut*=1-ease(0,.9,t)
         longOut*=1-ease(0,.9,t)
-        moveLamp=1-ease(.58,.9,t)
     }
     const toggle=id==='off'||id==='on'
     if(id==='draw'||id==='tuck'){
         const u=id==='draw'?t:.8-t
-        lampOut=ease(.16,e>=2?.60:.80,u)
+        lampOut=+(u>=.4)
         lit=0
     }
     if(toggle) lit=+(id==='on'?t>=.24:t<.24)
@@ -182,12 +179,11 @@ function pose(id,e,t,d=0,bearing=0,game=false){
     const down=id==='take'?pulse(.05,.77,.96,1.72,t):0
     const interact=id==='use'?pulse(.1,.5,.72,1.13,t):0
     reach=Math.max(down,interact)
-    if(!['demo','swap','stow'].includes(id)) moveLamp=+(e>=2)
     const gaitPose=gait(phase,time,d)
     const {feet,world,weight}=gaitPose
     const fast=phase==='run'
     const sway=gaitPose.sway*(fast?1:.64)
-    const opposition=gaitPose.opposition*(fast?1:.53)
+    const opposition=gaitPose.opposition*(fast?.84:.63)
     const drop=gaitPose.drop*(fast?1:.34)
     world.y-=worldOffset*100
     for(const f of feet){
@@ -197,22 +193,21 @@ function pose(id,e,t,d=0,bearing=0,game=false){
     const recoil=keys(recoilTime/(shot?.40:.30),shot?[0,1,.89,.55,.2,-.1,-.07,-.02,0]:[0,1,.58,.04,-.13,-.05,0])
     const shoulderKick=keys((recoilTime-.032)/.41,[0,.8,1,.48,.14,-.08,0])
     const yaw=heading+.17*hit+.29*fall
-    const tilt=yaw-.19*opposition-.072*sway+.13*shoulderKick
+    const tilt=yaw-.16*opposition-.06*sway+.13*shoulderKick
     const breath=(.023-.014*weight)*sin(clock)
-    const core=v(-4.1*sway,-(fast?5:1.5)*weight-13*down+6*hit-37*fall+sin(clock)*(2.15-1.4*weight)+drop*2.6+shoulderKick*(shot?7:3))
+    const core=v(-2.7*sway,-(fast?5:1.5)*weight-13*down+6*hit-37*fall+sin(clock)*(2.15-1.4*weight)+drop*2.6+shoulderKick*(shot?7:3))
     const at=(x,y)=>local(core,yaw,x,y)
-    const head=at(1.7*opposition,-4-5*down+3*hit-3*fall+breath*38-1.5*drop-2*shoulderKick)
-    const look=-.045*opposition-.14*hit
+    const head=lerp(v(),at(0,-7),ease(0,.3,fall))
     const mag=pulse(.2,.36,.98,1.17,magTime)
     const load=loadTime>=0?loadTime%.8:-1
     const cancel=(id==='interrupt'||id==='demo')&&loadTime>=.8&&loadTime<1.4&&t<12.6
     const insert=cancel?pulse(0,.22,.24,.6,load):pulse(0,.18,.57,.8,load)
-    const rack=(game?32:35)-(game?12:15)*keys((pumpTime-.16)/.69,[0,.02,.28,.79,1,1,.92,.66,.17,-.04,0])
+    const rack=24-8*keys((pumpTime-.16)/.69,[0,.02,.28,.79,1,1,.92,.66,.17,-.04,0])
     const brace=1-aiming+.45*hit+.8*reach+.58*fall
     // Player.prefab keeps the authoritative muzzle at (0.16, 0.63), scaled with the held weapon.
-    const shortGrip=game?v(16,-39):v(8,-56)
-    const longGrip=game?v(18.4,-36):v(12,-29)
-    const barrelLength=game?77.4:65
+    const shortGrip=v(16,-29)
+    const longGrip=v(18.4,-24)
+    const barrelLength=89.4
     const pistol=lerp(at(19,10),at(shortGrip.x+19*brace,shortGrip.y+26*brace+20*mag+14*recoil),pistolOut)
     const gun=lerp(at(0,9),at(longGrip.x+8*brace,longGrip.y+10*brace+11*recoil+33*fall),longOut)
     const pa=yaw+1.13*(1-pistolOut)+.54*mag+.78*brace*pistolOut
@@ -221,25 +216,14 @@ function pose(id,e,t,d=0,bearing=0,game=false){
     gun.x-=28*arc*cos(yaw)
     gun.y-=28*arc*sin(yaw)
     const fore=local(gun,ga,-2,-rack)
-    const pocket=at(-30,0)
+    const pocket=at(-25,2)
     const port=local(gun,ga,-7,-14)
-    // The webbing follows the jacket. Its pivot keeps the beam on the aim axis.
-    const strap=local(core,tilt,-18,7)
-    const socket=local(core,tilt,-18,-13)
-    const docking=Math.max(moveLamp,reach)
-    const docked=ease(0,.62,docking)
-    const handheld=at(-23,-46+2*sin(clock)+3*opposition)
-    const lamp=lerp(at(-22,9),lerp(handheld,socket,docked),lampOut)
-    const clipped=docked===1&&lampOut===1
-    let torchGrip=lampOut*(1-ease(.67,1,docking))
-    if(id==='draw'||id==='tuck'){
-        const u=id==='draw'?t:.8-t
-        torchGrip=e>=2?pulse(0,.16,.64,.8,u):ease(0,.16,u)
-    }
-    const light=local(lamp,yaw,0,-14)
-    const muzzle=shot?local(gun,ga,0,-barrelLength):local(pistol,pa,0,game?-24:-25)
-    const cardPos=rotate(v(-27,-60),heading)
-    const panelPos=rotate(v(-29,-67),heading)
+    // The lens shares the aim pivot and 0.18 world-unit offset of Flashlight beam.
+    const light=local(head,yaw,0,-18)
+    const touch=toggle?pulse(0,.18,.3,.48,t):['draw','tuck'].includes(id)?pulse(.02,.32,.47,.79,t):0
+    const muzzle=shot?local(gun,ga,0,-barrelLength):local(pistol,pa,0,-34)
+    const cardPos=rotate(v(-22,-39),heading)
+    const panelPos=rotate(v(-23,-41),heading)
     const cardHeld=id==='take'&&t>=.84&&t<1.6
     const arms=[]
     for(const s of [-1,1]){
@@ -247,7 +231,7 @@ function pose(id,e,t,d=0,bearing=0,game=false){
         const swing=s*(opposition+.16*sway)
         // In plan view, relaxed arms hang below the shoulders. Only travel reveals the hands.
         const activity=Math.abs(swing)
-        const empty=at(s*(24.5+2*activity+12*fall),-26*swing+16*fall)
+        const empty=at(s*(22+activity+8*fall),-(fast?20:15)*swing+12*fall)
         let hand=empty
         if(s===1){
             hand=lerp(hand,pistol,ease(0,.18,pistolOut))
@@ -264,15 +248,13 @@ function pose(id,e,t,d=0,bearing=0,game=false){
             hand=lerp(hand,cardPos,down)
             if(id==='take'&&t>.96) hand=lerp(hand,pocket,pulse(.96,1.42,1.59,1.8,t))
             hand=lerp(hand,panelPos,interact)
-            // Reach the latch first. Only release the grip after the body is seated.
-            hand=lerp(hand,lamp,torchGrip)
-            if(toggle) hand=lerp(hand,lamp,pulse(0,.18,.3,.48,t))
+            hand=lerp(hand,local(head,yaw,-13,-18),touch)
         }
         const bend=clamp(1-dist(hand,shoulder)/77)
         const inUse=ease(0,14,dist(hand,empty))
-        const freeElbow=at(s*(26.5+6*activity),9.5-14*swing)
+        const freeElbow=at(s*(24+2*activity),6.5-8*swing)
         const support=longOut*(1-reach)*(1-fall)
-        const bent=local(lerp(shoulder,hand,.48),yaw,s*(5+8*bend+5*support),8+9*bend+3*support)
+        const bent=local(lerp(shoulder,hand,.48),yaw,s*(5+6*bend+(s<0?3*support:0)),4+7*bend+2*support)
         const elbow=lerp(freeElbow,bent,Math.max(inUse,fall))
         const reachLength=dist(hand,elbow)
         const wrist=lerp(hand,elbow,Math.min(.65,6/Math.max(1,reachLength)))
@@ -282,6 +264,6 @@ function pose(id,e,t,d=0,bearing=0,game=false){
     const shell=!cancel&&load>.17&&load<.55
     const flash=recoilTime>=0&&recoilTime<.084
     const armed=Math.max(pistolOut,longOut)
-    return {feet,world,label,yaw,tilt,lampOut,breath,core,head,look,arms,hit,fall,pistol,gun,pa,ga,pistolOut,longOut,
-        barrelLength,strap,socket,clipped,torchGrip,lamp,light,lit,muzzle,flash,shot,recoil,mag,shell,fore,rack,insert,cardHeld,cardPos,panelPos,armed}
+    return {feet,world,label,yaw,tilt,lampOut,breath,core,head,arms,hit,fall,pistol,gun,pa,ga,pistolOut,longOut,
+        barrelLength,light,lit,muzzle,flash,shot,recoil,mag,shell,fore,rack,insert,cardHeld,cardPos,panelPos,armed}
 }

@@ -14,8 +14,8 @@ const rotate=(p,a)=>v(p.x*cos(a)-p.y*sin(a),p.y*cos(a)+p.x*sin(a))
 const lerp=(p,q,t)=>v(mix(p.x,q.x,t),mix(p.y,q.y,t))
 const dist=(a,b)=>Math.hypot(b.x-a.x,b.y-a.y)
 const local=(p,a,x,y)=>add(p,rotate(v(x,y),a))
-const ink='#1c2426',teal='#526f70',shade='#364f53',edge='#76908b'
-const amber='#ca9652',rust='#956439',tape='#dbd4b9'
+const ink='#1c2426',fabricGold='#c59543',shade='#906031',edge='#e7ba68'
+const amber='#e4aa46',rust='#a66b2c',tape='#dbd4b9'
 const slate='#3e494b',black='#272e31',steel='#778182'
 const stamps=new Map()
 function brush(g){
@@ -68,22 +68,61 @@ function brush(g){
     function boot(){
         path('M-7 7L-7 -9C-7 -18 6 -19 7 -10L7 8Q2 12 -7 7Z',black)
         path('M-6 -7Q-5 -17 3 -14L6 -8Q-1 -10 -6 -7Z','#485354',null)
-        box(-7,-2,14,9,3,shade,null)
+        box(-7,-2,14,9,3,black,null)
     }
-    function hood(){
-        path('M-13 -9Q-13 -21 0 -20Q13 -20 13 -9L10 -1H-9Z',black)
-        path('M-10 -14Q-4 -20 9 -16L11 -12L-10 -10Z','#668284',null)
-        path('M-16 -5Q-15 -14 -4 -15C8 -16 15 -12 16 -3L15 6Q12 14 1 15C-11 16 -18 10 -16 -5Z',rust)
-        path('M-15 -6Q-13 -14 -3 -14C7 -15 13 -12 15 -5L14 2Q11 10 2 11C-9 12 -16 6 -15 -6Z',amber,null)
-        path('M-12 -6Q-10 -12 -3 -12L4 -12Q-6 -10 -12 -6Z','#e0b575',null)
-        path('M-2 -14L2 -14L2 10L-2 11Z',tape,null)
+    function lens(){
+        box(-5,-1.6,10,3.2,.9,'#fff7c6',null)
+    }
+    function housing(){
+        box(-7,-4,14,8,2,black)
+        box(-5,-1.6,10,3.2,.9,'#99b3b5',null)
+        box(-2,2,4,1.5,.5,amber,null)
+    }
+    function hood(mounted,on){
+        // Sealed visor, twin filter housings and a welded seam on a coated fabric hood.
+        box(-15,-10,30,23,10,black)
+        for(const side of [-1,1]){
+            stamp(v(side*14,-7),side*.45,()=>{
+                box(-3.6,-5,7.2,10,2,black)
+                box(-2.8,-3,5.6,4,1,slate,null)
+                mark('M-2 -2H2',steel,.9)
+            })
+        }
+        path('M-14 -7Q-13 -19 0 -19Q13 -19 14 -7L12 2H-12Z',black)
+        path('M-11 -9Q-8 -17 0 -17Q9 -17 11 -9L9 -5H-10Z','#456569',null)
+        mark('M-9 -11Q-7 -15 -2 -15','#91b3ae',1.5)
+        path('M-15 -4Q-13 -12 0 -12Q13 -12 15 -4L15 5Q13 16 0 17Q-14 17 -15 5Z',rust)
+        path('M-14 -4Q-10 -11 0 -11Q12 -11 14 -4L13 4Q10 12 0 13Q-14 13 -14 -4Z',amber,null)
+        path('M-12 -2Q-10 -9 -2 -9L3 -9Q-7 -7 -12 -2Z','#f7cc78',null)
+        mark('M-10 9Q0 14 10 9','#bb8034',1.1)
+        if(mounted){
+            mark('M-14 -3Q-1 -12 14 -3',black,4)
+            box(-3,-15,6,8,1,slate)
+            stamp(v(0,-18),0,housing)
+            if(on) stamp(v(0,-18),0,lens)
+        }
+    }
+    function accessory(name){
+        if(name==='Hood') hood(false,false)
+        if(name==='HoodMounted') hood(true,false)
+        if(name==='Lens') lens()
+        if(name==='HeadlampPickup'){
+            const band='M-6 -22C-51 -20 -39 29 2 28C39 27 51 -22 6 -22Z'
+            mark(band,ink,13)
+            mark(band,slate,9)
+            mark(band,'#ac864b',2)
+            box(-8,20,16,15,3,steel)
+            box(-5,24,10,7,1,black)
+            stamp(v(0,-21),0,housing,3.1,3.3)
+        }
     }
     function coat(){
         path('M-28 -7C-19 -14 17 -14 28 -8Q36 3 26 10Q21 18 8 18L-10 18Q-28 16 -31 5Z',shade)
-        path('M-26 -7Q-17 -10 0 -10Q21 -12 27 -6L25 5L12 11L-11 9L-26 2Z',teal,null)
-        box(-13,10,26,12,3,'#93493b')
-        box(-12,11,24,4,1,'#b36049',null)
-        mark('M-4 16H4M0 12V20',tape,2.5)
+        path('M-26 -7Q-17 -10 0 -10Q21 -12 27 -6L25 5L12 11L-11 9L-26 2Z',fabricGold,null)
+        box(-17,-10,34,28,12,black)
+        box(-12,11,24,12,3,'#93493b')
+        box(-11,12,22,4,1,'#b36049',null)
+        mark('M-3 19H3M0 16V22',tape,2)
     }
     function sleeve({s,shoulder:a,elbow:b,wrist:c,hand,gloveAngle}){
         // Draw the distal hand and cuff under the near upper arm on the return swing.
@@ -107,12 +146,12 @@ function brush(g){
             g.fill()
         }
         fabric(1,ink)
-        fabric(0,teal)
-        stamp(c,gloveAngle,()=>box(-5.3,-1,10.6,4,1.5,shade,null))
+        fabric(0,'#b58339')
+        stamp(c,gloveAngle,()=>box(-5.3,-1,10.6,4,1.5,black,null))
         // If the wrist folds under the shoulder the cuff disappears with it.
         g.beginPath()
         taper(a,b,8.3,6.8)
-        g.fillStyle=teal
+        g.fillStyle=fabricGold
         g.fill()
         g.save()
         g.clip()
@@ -122,63 +161,51 @@ function brush(g){
         })
         g.restore()
     }
-    function shoulderMount(r){
-        stroke(r.strap,r.socket,8.4,ink)
-        stroke(r.strap,r.socket,6,slate)
-        stamp(r.socket,r.yaw,()=>{
-            box(-5.6,-4,11.2,10,2,black)
-            box(-4.5,-3,9,7,1,steel)
-            box(-2.8,-2,5.6,5,1,shade,null)
-        })
-    }
     function glove(){
         path('M-5 4Q-8 -5 -3 -6L3 -6Q7 -6 6 2Q5 8 -1 7Z',slate)
         mark('M-3 -3L2 -3',steel,1.2)
     }
-    function light(on){
-        box(-3.4,-7,6.8,12,2,black)
-        box(-5,-13,10,8,1.8,slate)
-        box(-5,-14,10,3,1,on?'#fff2c3':steel,null)
-    }
     function handgun(kick){
-        box(-4,-23,8,26,1.6,black)
-        box(-3,-22+kick,6,20,1.2,steel,null)
-        box(-2,-24,4,2,.7,black,null)
-        box(-2,-7+kick,4,4,.5,slate,null)
+        box(-4,-33,8,36,1.6,black)
+        box(-3,-32+kick,6,27,1.2,slate,null)
+        box(-2.3,-30+kick,4.6,17,1,steel,null)
+        box(-2,-34,4,2,.7,black,null)
+        box(-2,-13+kick,4,8,.5,slate,null)
     }
     function forearm(rack){
         box(-4.8,-rack-7,9.6,14,1.8,'#a46b43',ink,.85)
     }
     function longGun(length){
-        box(-4,-19,8,35,2,slate)
+        box(-4,-21,8,36,2,slate)
+        box(-3.8,-65,7.6,8,2,black)
         box(-3.1,1-length,6.2,length-17,1.4,black)
         box(-2.1,2-length,4.2,length-20,1,'#536063',null)
         box(-3,-length,6,3,.6,black,null)
+        box(-2.4,-41,4.8,6,1,slate,null)
     }
     function paint(r,rig=false,layer='all'){
         g.lineCap='round'
         g.lineJoin='round'
         for(const {s,pos,rot,lift} of layer==='body'?[]:r.feet){
-            const hip=v(s*10,0)
+            const hip=v(s*8,0)
             const knee=lerp(hip,pos,.48)
             knee.x+=s*(1.3+lift*3)
-            knee.y-=lift*7
-            stroke(hip,knee,16,ink)
-            stroke(knee,pos,14,ink)
-            stroke(hip,knee,14,shade)
-            stroke(knee,pos,12,shade)
-            stamp(pos,rot+s*(.10+2.22*r.fall),boot,1,1-.17*lift)
+            knee.y-=lift*4
+            stroke(hip,knee,12,ink)
+            stroke(knee,pos,11,ink)
+            stroke(hip,knee,10,black)
+            stroke(knee,pos,9,black)
+            stamp(pos,rot+s*(.10+2.22*r.fall),boot,.8,.66-.16*lift)
         }
         if(layer==='legs') return
         if(r.fall>.01) stroke(v(),r.core,32,shade)
         const gunLayer=fn=>stamp(r.gun,r.ga,fn,1,.32+.68*r.longOut)
         const pistol=()=>stamp(r.pistol,r.pa,()=>handgun(4*r.recoil),1,.4+.6*r.pistolOut)
-        const lamp=()=>stamp(r.lamp,r.yaw,()=>light(r.lit))
         const metal=()=>longGun(r.barrelLength)
         if(r.longOut>.5){
             // The butt rests against the jacket, behind both forearms.
             gunLayer(()=>{
-                const heel=r.barrelLength>65?32:25
+                const heel=23
                 box(-3.4,8,7,heel-10,1,slate)
                 box(-4.8,heel-9,10,9,2,black)
             })
@@ -188,10 +215,8 @@ function brush(g){
             gunLayer(metal)
         }
         if(r.pistolOut<.3) pistol()
-        if(r.lampOut<.3) lamp()
         stamp(r.core,r.tilt,coat,1+r.breath,1)
         for(const arm of r.arms) sleeve(arm)
-        shoulderMount(r)
         if(r.pistolOut>=.3) pistol()
         // The fore-end travels below the receiver and barrel, including the rear limit.
         if(r.longOut>=.3) gunLayer(()=>forearm(r.rack))
@@ -201,22 +226,13 @@ function brush(g){
             })
         }
         if(r.longOut>=.3) gunLayer(metal)
-        if(r.lampOut>=.3) lamp()
-        if(r.clipped){
-            stamp(r.socket,r.yaw,()=>{
-                box(-5.3,-1,10.6,3,1,steel,ink,.8)
-                box(-5.4,-1,2.6,3,.5,amber,null)
-            })
-        }else if(r.torchGrip>.95){
-            stamp(r.lamp,r.yaw,()=>box(-5,-3,8,6,2,slate,ink,.8))
-        }
         if(r.mag>.1) stamp(r.arms[0].hand,r.pa-.3,()=>box(-2,-11,5,12,1,steel))
         if(r.shell) stamp(r.arms[0].hand,r.ga,()=>{
             box(2,-10,5,10,1,'#d35838',ink,.75)
             box(2,-2,5,3,.4,amber,null)
         })
         if(r.cardHeld) stamp(r.arms[0].hand,r.yaw,card)
-        stamp(r.head,r.yaw+r.look,hood)
+        if(layer==='all') stamp(r.head,r.yaw,()=>hood(r.lampOut,r.lit))
         if(rig){
             for(const arm of r.arms){
                 g.beginPath()
@@ -235,5 +251,5 @@ function brush(g){
         box(-5,-4,4,5,.5,tape,null)
         mark('M1 -3H4M1 -1H4',ink)
     }
-    return {paint,card,stamp,box}
+    return {paint,accessory,card,stamp,box}
 }

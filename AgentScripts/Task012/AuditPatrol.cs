@@ -78,8 +78,18 @@ public static class AuditPatrol
                         throw new InvalidOperationException("Player presentation mismatch on " + path);
                     }
 
+                    var hood = root.Find("Flashlight aim").GetComponent<SpriteRenderer>();
+                    var lens = hood.transform.Find("Flashlight beam").GetComponent<SpriteRenderer>();
+                    if (torso.sharedMaterial.name != "FlatLit" || hood.sharedMaterial != torso.sharedMaterial ||
+                        hood.sprite == null || lens.sprite == null || lens.enabled ||
+                        hood.sortingOrder <= torso.sortingOrder || lens.sortingOrder <= hood.sortingOrder ||
+                        lens.transform.localPosition != new Vector3(0, .18f, 0))
+                    {
+                        throw new InvalidOperationException("Suit or headlamp mismatch on " + path);
+                    }
+
                     var data = new SerializedObject(view);
-                    foreach (string field in new[] { "sprites", "torso", "boots", "weaponPivot" })
+                    foreach (string field in new[] { "sprites", "torso", "boots", "weaponPivot", "hood", "lens", "bareHood", "fittedHood" })
                     {
                         if (data.FindProperty(field).objectReferenceValue == null)
                         {

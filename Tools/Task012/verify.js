@@ -1,7 +1,7 @@
 (()=>{
-    const report={doubleSupport:0,walkAirborne:0,runAirborne:0,freeSwings:0,coveredHands:0,held:0,mounted:0,lampError:0,wristError:0,combinations:0,frames:0,stepError:0,joinError:0,gripError:0,seamError:0,beamError:0,maxJump:0,jumps:[],matrix:[]}
+    const report={doubleSupport:0,walkAirborne:0,runAirborne:0,freeSwings:0,coveredHands:0,mounted:0,lampError:0,wristError:0,combinations:0,frames:0,stepError:0,joinError:0,gripError:0,seamError:0,beamError:0,maxJump:0,jumps:[],matrix:[]}
     function points(p){
-        return [p.core,p.head,p.pistol,p.gun,p.lamp,p.light,...p.arms.flatMap(a=>[a.shoulder,a.elbow,a.hand]),...p.feet.map(f=>f.pos)]
+        return [p.core,p.head,p.pistol,p.gun,p.light,...p.arms.flatMap(a=>[a.shoulder,a.elbow,a.hand]),...p.feet.map(f=>f.pos)]
     }
     function compare(a,b){
         const q=points(b)
@@ -23,17 +23,13 @@
                     if(k==='walk'&&p.feet.every(a=>a.lift===0)) report.doubleSupport++
                     if(k==='walk'&&p.feet.every(a=>a.lift>0)) report.walkAirborne++
                     if(k==='run'&&p.feet.every(a=>a.lift>0)) report.runAirborne++
-                    if(p.clipped){
+                    if(p.lampOut){
                         report.mounted++
-                        const seat=local(p.core,p.tilt,-18,-13)
-                        report.lampError=Math.max(report.lampError,dist(p.lamp,seat),Math.abs(dist(p.strap,p.socket)-20))
-                    }else if(p.lampOut>0){
-                        report.held++
-                        report.lampError=Math.max(report.lampError,dist(p.lamp,p.arms[0].hand))
+                        const seat=local(p.head,p.yaw,0,-18)
+                        report.lampError=Math.max(report.lampError,dist(p.light,seat))
                     }
                     if(['walk','run','start','stop','search'].includes(k)&&i<2){
                         for(const arm of p.arms){
-                            if(i===1&&arm.s===-1) continue
                             report.freeSwings++
                             const {elbow,hand,shoulder,wrist}=arm
                             const a=hand.x-shoulder.x,b=hand.y-shoulder.y
@@ -80,6 +76,6 @@
             report.joinError=Math.max(report.joinError,dist(a.feet[j].pos,b.feet[j].pos),dist(b.feet[j].pos,c.feet[j].pos))
         }
     }
-    report.pass=report.doubleSupport>0&&!report.walkAirborne&&report.runAirborne>0&&report.held>0&&report.mounted>0&&report.coveredHands>0&&report.lampError<1e-6&&report.wristError<1e-6&&report.stepError<1e-6&&report.gripError<1e-6&&report.joinError<1e-6&&report.seamError<1e-6&&report.beamError<1e-6&&!report.jumps.length
+    report.pass=report.doubleSupport>0&&!report.walkAirborne&&report.runAirborne>0&&report.mounted>0&&report.coveredHands>0&&report.lampError<1e-6&&report.wristError<1e-6&&report.stepError<1e-6&&report.gripError<1e-6&&report.joinError<1e-6&&report.seamError<1e-6&&report.beamError<1e-6&&!report.jumps.length
     return report
 })()

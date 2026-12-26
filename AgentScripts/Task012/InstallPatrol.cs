@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Collections.Generic;
 using System.Linq;
 using EmergencyShift;
 using EmergencyShift.Features.PlayerPresentation.Config;
@@ -41,6 +42,7 @@ public static class InstallPatrol
         rows.arraySize = 3;
         AddWeapon(rows, 1, "PistolDefinition");
         AddWeapon(rows, 2, "PumpShotgun");
+        var parts = new Dictionary<string, Sprite>();
         int total = 0;
         foreach (JObject sheet in spec["sheets"])
         {
@@ -48,6 +50,12 @@ public static class InstallPatrol
             total += sprites.Length;
             foreach (JObject clip in sheet["clips"])
             {
+                if ((int)clip["gear"] == -2)
+                {
+                    parts.Add((string)clip["name"], sprites[(int)clip["start"]]);
+                    continue;
+                }
+
                 Assign(data, rows, clip, sprites);
             }
         }
@@ -65,7 +73,8 @@ public static class InstallPatrol
         }
 
         AssetDatabase.SaveAssetIfDirty(set);
-        Connect(set);
+        Connect(set, parts);
+        SetPickup(parts["HeadlampPickup"]);
         return "Patrol sprites installed: " + total;
     }
 
@@ -183,7 +192,42 @@ public static class InstallPatrol
         }
     }
 
-    private static void Connect(PlayerSpriteSet set)
+    private static void SetPickup(Sprite sprite)
+    {
+        const string path = "Assets/EmergencyShift/Prefabs/Loot/FlashlightPickup.prefab";
+        GameObject item = PrefabUtility.LoadPrefabContents(path);
+        try
+        {
+            var drop = item.transform.Find("Flashlight body").GetComponent<SpriteRenderer>();
+            drop.sprite = sprite;
+            PrefabUtility.SaveAsPrefabAsset(item, path, out bool success);
+            if (!success)
+            {
+                throw new IOException(path);
+            }
+        }
+        finally
+        {
+            PrefabUtility.UnloadPrefabContents(item);
+        }
+    }
+
+    private static SpriteRenderer SetLayer(Transform anchor, Sprite sprite, SpriteRenderer torso, int order, Material material)
+    {
+        if (!anchor.TryGetComponent(out SpriteRenderer layer))
+        {
+            layer = anchor.gameObject.AddComponent<SpriteRenderer>();
+        }
+
+        layer.sprite = sprite;
+        layer.sharedMaterial = material;
+        layer.sortingLayerID = torso.sortingLayerID;
+        layer.sortingOrder = torso.sortingOrder + order;
+        layer.color = Color.white;
+        return layer;
+    }
+
+    private static void Connect(PlayerSpriteSet set, Dictionary<string, Sprite> parts)
     {
         GameObject root = PrefabUtility.LoadPrefabContents(Prefab);
         try
@@ -195,7 +239,6 @@ public static class InstallPatrol
             {
                 view = root.AddComponent<PlayerSpriteView>();
                 torso.transform.localScale = Vector3.one;
-                torso.color = new Color(.85f, .87f, .86f, 1);
                 var settings = new SerializedObject(root.GetComponent<PlayerFootsteps2D>());
                 var spacing = settings.FindProperty("distancePerStep");
                 if (Mathf.Approximately(spacing.floatValue, 1.05f))
@@ -205,6 +248,20 @@ public static class InstallPatrol
                 }
             }
 
+            const string shared = "Assets/EmergencyShift/Materials/Shared/";
+            var lit = AssetDatabase.LoadAssetAtPath<Material>(shared + "FlatLit.mat");
+            var glow = AssetDatabase.LoadAssetAtPath<Material>(shared + "FlatUnlit.mat");
+            if (lit == null || glow == null)
+            {
+                throw new InvalidOperationException("Missing sprite material.");
+            }
+
+            torso.sharedMaterial = lit;
+            torso.color = Color.white;
+            Transform head = root.transform.Find("Flashlight aim");
+            var hood = SetLayer(head, parts["Hood"], torso, 1, lit);
+            var lens = SetLayer(head.Find("Flashlight beam"), parts["Lens"], torso, 2, glow);
+            lens.enabled = false;
             torso.sprite = set.Resolve(null).Select(false).Idle.Sample(0);
             Transform lower = torso.transform.Find("Walking legs");
             if (lower == null)
@@ -228,6 +285,10 @@ public static class InstallPatrol
             data.FindProperty("sprites").objectReferenceValue = set;
             data.FindProperty("torso").objectReferenceValue = torso;
             data.FindProperty("boots").objectReferenceValue = boots;
+            data.FindProperty("hood").objectReferenceValue = hood;
+            data.FindProperty("lens").objectReferenceValue = lens;
+            data.FindProperty("bareHood").objectReferenceValue = parts["Hood"];
+            data.FindProperty("fittedHood").objectReferenceValue = parts["HoodMounted"];
             data.FindProperty("weaponPivot").objectReferenceValue = aim;
             data.ApplyModifiedPropertiesWithoutUndo();
             PrefabUtility.SaveAsPrefabAsset(root, Prefab, out bool success);
