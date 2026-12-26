@@ -1,175 +1,202 @@
-using System.Numerics;
-using System.Globalization;
-using System.Text;
-using static System.MathF;
-CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
-string dir = "Docs/Validation/Task011/";
-if (args.Contains("painted"))
+using V = System.Numerics.Vector2;
+using C = System.Numerics.Vector4;
+using System.Text.Json;
+
+const string path = "Library/Task011/Tempo/";
+var rgba = File.ReadAllBytes(path + "walk.rgba");
+var rects = JsonDocument.Parse(File.ReadAllText("Concepts/Used/Stalker/PaleFlesh/PaletteFrameLayout.json")).RootElement.GetProperty("walk").EnumerateArray().Select(j => new Box(j.GetProperty("x").GetInt32(), j.GetProperty("y").GetInt32(), j.GetProperty("width").GetInt32(), j.GetProperty("height").GetInt32())).ToArray();
+var keys = File.ReadAllLines(path + "points.csv").Select(row => row.Split(',').Select(int.Parse).Chunk(2).Select(n => new V(n[0], n[1])).ToArray()).ToArray();
+int[] order = [0, 2, 6, 1, 4, 5, 3, 7];
+V[] origins = [new(-41, -44), new(41, -44), new(-52, -5), new(52, -5), new(-46, 53), new(46, 53)];
+V Read(int i, int j)
 {
-    var rig = new PaintedRig();
-    rig.Inspect();
-    Socket.Bake(rig.Skin);
-    LargeEye.Bake();
-    var material = new Dermis(rig);
-    Parallel.For(0, 74, i =>
-    {
-        var sample = material.Render(i < 32 ? i / 32f : 0, i >= 32 && i < 49 ? (i - 32) / 16f : 0, i >= 49 ? (i - 49) / 24f : 0);
-        File.WriteAllBytes($"Library/Task011/leather{i}.raw", sample);
-    });
-    if (args.Contains("bank")) ExportBank(material);
-    return;
+    var frame = keys[order[(i + 8) % 8]];
+    return frame[j + 1] - frame[0];
 }
-var poses = new Pose[] { new(0, 0, 0, false), new(.22f, 0, 0, false), new(.22f, .5f, 0, false), new(0, 1, 0, true), new(.4f, 0, 1, true) };
-for (int i = 0; i < 32; i++)
+V Sample(int i, int j, float t)
 {
-    for (int j = 0; j <= 16; j++)
-    {
-        foreach (bool cold in new[] { false, true })
-        {
-            _ = new Pose(i / 32f, j / 16f, 0, cold);
-            _ = new Pose(i / 32f, 0, j / 16f, cold);
-        }
-    }
+    V a = Read(i - 1, j), b = Read(i, j), c = Read(i + 1, j), d = Read(i + 2, j);
+    return b + .5f * t * (c - a + t * (2 * a - 5 * b + 4 * c - d + t * (3 * (b - c) + d - a)));
 }
-var s = new StringBuilder("<svg xmlns='http://www.w3.org/2000/svg' width='1250' height='880' viewBox='0 0 2500 1760'><rect width='100%' height='100%' fill='#161922'/>");
-for (int row = 0; row < 4; row++)
-    for (int col = 0; col < 5; col++)
+C Pixel(int k)
+{
+    float alpha = rgba[k + 3] / 255f;
+    return new C(rgba[k] * alpha, rgba[k + 1] * alpha, rgba[k + 2] * alpha, alpha);
+}
+C ColorAt(int index, V p)
+{
+    int key = order[index % 8];
+    var rect = rects[key];
+    p += keys[key][0];
+    int x = (int)p.X, y = (int)p.Y;
+    if (x < rect.x || x + 1 >= rect.x + rect.w || y < rect.y || y + 1 >= rect.y + rect.h)
     {
-        var pose = poses[col];
-        s.Append($"<g transform='translate({250 + col * 500} {235 + row * 420})' stroke-linecap='round'>");
-        Vector2 Project(Vector3 p) => row switch
-        {
-            0 => new(p.Y, 70 - p.Z),
-            1 => new(p.X, 70 - p.Z),
-            2 => new(.7f * p.X + .7f * p.Y, .4f * (p.Y - p.X) - .82f * p.Z + 60),
-            _ => new(p.X, p.Y)
-        };
-        void Line(Vector3 a, Vector3 b, string color, int width = 6)
-        {
-            var x = Project(a);
-            var y = Project(b);
-            s.Append($"<path stroke='{color}' stroke-width='{width}' d='M{x.X} {x.Y}L{y.X} {y.Y}'/><circle fill='#fff' cx='{y.X}' cy='{y.Y}' r='5'/>");
-        }
-        if (row < 2) s.Append("<path stroke='#8d8c99' stroke-width='2' d='M-228 72h456'/>");
-        Line(new(0, -72, pose.Height), new(0, 53, pose.Height), "#cbbdd7", 11);
-        foreach (var leg in pose.Legs)
-        {
-            var color = leg.Id % 2 == leg.Id / 2 % 2 ? "#26d4af" : "#f99186";
-            Line(new(0, leg.Hip.Y, leg.Hip.Z), leg.Hip, "#938198");
-            Line(leg.Hip, leg.Knee, color);
-            Line(leg.Knee, leg.Tip, color);
-            if (leg.Contact) Line(leg.Tip, leg.Tip - new Vector3(0, 0, 2), "#ffca5e", 16);
-        }
-        s.Append("</g>");
+        return default;
     }
-File.WriteAllText(dir + "bones.svg", s.Append("</svg>").ToString());
-float clearance = float.MaxValue;
-string closest = "";
-for (int i = 0; i < 32; i++)
-    for (int j = 0; j <= 16; j++)
-        foreach (bool cold in new[] { false, true })
-            foreach (bool hit in new[] { false, true })
+    int offset = (y * 1536 + x) * 4;
+    var top = C.Lerp(Pixel(offset), Pixel(offset + 4), p.X - x);
+    offset += 1536 * 4;
+    return C.Lerp(top, C.Lerp(Pixel(offset), Pixel(offset + 4), p.X - x), p.Y - y);
+}
+// Render the entire moving drawing at eight subframes per source interval.
+const int Side = 432;
+const int N = 8;
+Parallel.For(0, 8 * N, new ParallelOptions { MaxDegreeOfParallelism = 6 }, n =>
+{
+    int i = n / N;
+    float t = n % N / (float)N;
+    var field = new List<SpanGuide>();
+    for (int j = 0; j < 6; j++)
+    {
+        V root = origins[j], joint = Sample(i, j, t), tip = Sample(i, j + 6, t);
+        V a = Read(i, j), b = Read(i + 1, j);
+        field.Add(new SpanGuide(root, joint, root, a, root, b));
+        field.Add(new SpanGuide(joint, tip, a, Read(i, j + 6), b, Read(i + 1, j + 6)));
+    }
+    var spans = field.ToArray();
+    var result = new byte[Side * Side * 4];
+    // Continuous correspondence in both adjacent poses. No limb cutouts.
+    var left = new V[Side * Side];
+    var right = new V[Side * Side];
+    for (int y = 0; y < Side; y++)
+    {
+        for (int x = 0; x < Side; x++)
+        {
+            V p = new(x - Side / 2, y - Side / 2);
+            float radial = MathF.Max(0, p.Length() - 52);
+            float weight = Kernel(radial * radial + 96);
+            V u = V.Zero, v = V.Zero;
+            foreach (ref readonly var guide in spans.AsSpan())
             {
-                Pose sample = new(i / 32f, hit ? 0 : j / 16f, hit ? j / 16f : 0, cold);
-                foreach (var a in sample.Legs)
-                    foreach (var b in sample.Legs)
-                    {
-                        if (a.Id >= b.Id) continue;
-                        for (int u = 0; u <= 20; u++)
-                            for (int w = 0; w <= 20; w++)
-                            {
-                                Vector3 At(Leg limb, int point) => point <= 10 ? Vector3.Lerp(limb.Hip, limb.Knee, point * .1f) : Vector3.Lerp(limb.Knee, limb.Tip, (point - 10) * .1f);
-                                float gap = Vector3.Distance(At(a, u), At(b, w));
-                                if (gap >= clearance) continue;
-                                clearance = gap;
-                                closest = $"{a.Id}:{u} vs {b.Id}:{w} at {i},{j} {cold} {hit}";
-                            }
-                    }
+                V q = p - guide.start;
+                float f = V.Dot(q, guide.edge) * guide.recip;
+                float d = V.DistanceSquared(q, guide.edge * Math.Clamp(f, 0, 1));
+                float w = Kernel(d + 100);
+                float height = V.Dot(q, guide.normal);
+                u += (guide.da + guide.ea * f + guide.na * height) * w;
+                v += (guide.db + guide.eb * f + guide.nb * height) * w;
+                weight += w;
             }
-Console.WriteLine($"{clearance} minimum between legs. {closest}");
-Anatomy.Inspect(poses, dir, false);
-if (args.Contains("groups")) Anatomy.Inspect(poses, dir, true);
-var skin = new Surface();
-for (int i = 0; i < poses.Length; i++)
-{
-    File.WriteAllBytes($"Library/Task011/skin{i}.raw", skin.Render(poses[i], args.Contains("detail")));
-}
-if (args.Contains("clip"))
-{
-    string cache = "Library/Task011/";
-    var sequence = new List<Pose>();
-    for (int i = 0; i < 32; i++) sequence.Add(new Pose(i / 32f, 0, 0, false));
-    for (int i = 0; i <= 16; i++) sequence.Add(new Pose(0, i / 16f, 0, false));
-    for (int i = 0; i <= 24; i++) sequence.Add(new Pose(0, 0, i / 24f, false));
-    var reference = sequence[0];
-    for (int i = 0; i < 12; i++)
-        File.WriteAllBytes(cache + $"piece{i}.raw", skin.Render(reference, true, 1 + i % 2, i / 2));
-    using var csv = File.CreateText(cache + "rig.csv");
-    foreach (var pose in sequence)
-    {
-        var points = new List<float>();
-        foreach (var leg in pose.Legs)
-            foreach (var point in new[] { leg.Hip, leg.Knee, leg.Tip })
-            {
-                points.Add(point.X);
-                points.Add(-point.Y);
-            }
-        csv.WriteLine(string.Join(",", points));
+            left[y * Side + x] = p + u / weight;
+            right[y * Side + x] = p + v / weight;
+        }
     }
-    Parallel.For(0, sequence.Count, new ParallelOptions { MaxDegreeOfParallelism = 5 }, i =>
+    // Match the remaining contour offset at progressively finer scales.
+    float Feature(C c) => c.X * .48f + c.Y * .34f - c.W * 240f;
+    var correction = new V[Side * Side];
+    var a1 = new float[Side * Side];
+    var b1 = new float[Side * Side];
+    if (n % N != 0)
     {
-        var renderer = new Surface();
-        File.WriteAllBytes(cache + $"pose{i}.raw", renderer.Render(sequence[i]));
-        File.WriteAllBytes(cache + $"shell{i}.raw", renderer.Render(sequence[i], true, 0));
-    });
-}
-if (args.Contains("bank"))
-{
-    Directory.CreateDirectory("Library/Task011/live");
-    Parallel.For(0, 32, new ParallelOptions { MaxDegreeOfParallelism = 6 }, i =>
-    {
-        var surface = new Surface();
-        for (int j = 0; j < 25; j++)
+        foreach (int scale in new[] { 4, 3, 2, 1, 1 })
         {
-            if (j == 8 && i != 0) continue;
-            float fold = j <= 8 ? j / 8f : 0;
-            float bite = j <= 8 ? 0 : (j - 8) / 16f;
-            var pixels = surface.Render(new Pose(i / 32f, fold, bite, false));
-            byte[] output = new byte[256 * 256 * 4];
-            for (int y = 0; y < 256; y++)
-                for (int x = 0; x < 256; x++)
+            for (int j = 0; j < left.Length; j++)
+            {
+                a1[j] = Feature(ColorAt(i, left[j] + correction[j] * t));
+                b1[j] = Feature(ColorAt(i + 1, right[j] - correction[j] * (1 - t)));
+            }
+            int grid = scale + 2;
+            var nodes = new V[Side * Side];
+            for (int y = grid * 2; y < Side - grid * 2; y += grid)
+            {
+                for (int x = grid * 2; x < Side - grid * 2; x += grid)
                 {
-                    int a = (y * 1024 + x * 2) * 4;
-                    int b = ((255 - y) * 256 + x) * 4;
-                    int alpha = pixels[a + 3] + pixels[a + 7] + pixels[a + 2051] + pixels[a + 2055];
-                    if (alpha == 0) continue;
-                    for (int c = 0; c < 3; c++)
+                    int center = y * Side + x;
+                    int step = scale;
+                    float best = float.MaxValue;
+                    for (int dy = -1; dy <= 1; dy++)
                     {
-                        int src = a + c;
-                        int total = pixels[src] + pixels[src + 4] + pixels[src + 2048] + pixels[src + 2052];
-                        output[b + c] = (byte)(total * 255 / alpha);
+                        for (int dx = -1; dx <= 1; dx++)
+                        {
+                            float score = 2600 * (dx * dx + dy * dy);
+                            int shift = (int)MathF.Round(t * scale * dx) + Side * (int)MathF.Round(t * scale * dy);
+                            int other = shift - (dx + dy * Side) * scale;
+                            for (int b = -2; b <= 2; b++)
+                            {
+                                for (int a = -2; a <= 2; a++)
+                                {
+                                    int k = center + step * (a + b * Side);
+                                    float value = a1[k + shift] - b1[k + other];
+                                    score += value * value;
+                                }
+                            }
+
+                            if (score < best)
+                            {
+                                best = score;
+                                nodes[center] = new V(dx, dy) * scale;
+                            }
+                        }
                     }
-                    output[b + 3] = (byte)((alpha + 2) / 4);
                 }
-            File.WriteAllBytes($"Library/Task011/live/{32 * j + i}.rgba", output);
+            }
+
+            for (int y = grid; y < Side - grid; y++)
+            {
+                for (int x = grid; x < Side - grid; x++)
+                {
+                    int index = y * Side + x;
+                    int cell = index - y % grid * Side - x % grid;
+                    float fx = (x % grid) / (float)grid;
+                    float fy = (y % grid) / (float)grid;
+                    V delta = V.Lerp(V.Lerp(nodes[cell], nodes[cell + grid], fx), V.Lerp(nodes[cell + Side * grid], nodes[cell + Side * grid + grid], fx), fy);
+                    correction[index] += delta * .85f;
+                }
+            }
+
+            var temp = new V[correction.Length];
+            for (int s = 0; s < 3; s++)
+            {
+                for (int j = Side; j < correction.Length - Side; j++)
+                {
+                    temp[j] = (correction[j - 1] + correction[j + 1] + correction[j - Side] + correction[j + Side] + correction[j] * 2) / 6;
+                }
+
+                (temp, correction) = (correction, temp);
+            }
         }
-    });
-}
+    }
 
-
-
-static void ExportBank(Dermis material)
-{
-    const string path = "Library/Task011/liveC/";
-    Directory.CreateDirectory(path);
-    Parallel.For(0, 32, new ParallelOptions { MaxDegreeOfParallelism = 6 }, phase =>
+    for (int y = 0; y < Side; y++)
     {
-        for (int j = 0; j < 41; j++)
+        for (int x = 0; x < Side; x++)
         {
-            if (j == 24 && phase != 0) continue;
-            var data = material.Render(phase / 32f, j <= 24 ? j / 24f : 0, j <= 24 ? 0 : (j - 24) / 16f);
-            using var file = File.Create(path + (j * 32 + phase) + ".rgba");
-            for (int y = 511; y >= 0; y--) file.Write(data, y * 2048, 2048);
+            int pos = y * Side + x;
+            C first = ColorAt(i, left[pos] + correction[pos] * t);
+            C second = ColorAt(i + 1, right[pos] - correction[pos] * (1 - t));
+            C sample = C.Lerp(first, second, t);
+            if (sample.W < .004f)
+            {
+                continue;
+            }
+            int k = ((Side - 1 - y) * Side + x) * 4;
+            result[k] = (byte)Math.Clamp(MathF.Round(sample.X / sample.W), 0, 255);
+            result[k + 1] = (byte)Math.Clamp(MathF.Round(sample.Y / sample.W), 0, 255);
+            result[k + 2] = (byte)Math.Clamp(MathF.Round(sample.Z / sample.W), 0, 255);
+            result[k + 3] = (byte)MathF.Round(sample.W * 255);
         }
-    });
+    }
+
+    File.WriteAllBytes(path + n + ".raw", result);
+});
+static float Kernel(float x) => 1 / (x * x * x);
+record struct Box(int x, int y, int w, int h);
+readonly struct SpanGuide
+{
+    public readonly V start, edge, normal, da, db, ea, eb, na, nb;
+    public readonly float recip;
+    public SpanGuide(V p, V q, V a, V b, V c, V d)
+    {
+        start = p;
+        edge = q - p;
+        normal = Perp(edge);
+        recip = 1 / edge.LengthSquared();
+        da = a - p;
+        db = c - p;
+        ea = b - a - edge;
+        eb = d - c - edge;
+        na = Perp(b - a) - normal;
+        nb = Perp(d - c) - normal;
+    }
+    static V Perp(V v) => V.Normalize(new V(-v.Y, v.X));
 }

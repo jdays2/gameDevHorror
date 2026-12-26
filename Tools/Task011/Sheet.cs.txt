@@ -1,0 +1,154 @@
+using UnityEngine;
+using UnityEditor;
+using EmergencyShift;
+using System;
+using System.IO;
+using System.Linq;
+using System.Reflection;
+using System.Collections.Generic;
+using UnityEngine.Rendering.Universal;
+using UnityEngine.SceneManagement;
+using Object = UnityEngine.Object;
+
+public static class Sheet
+{
+    const string Base = "Library/Task011/";
+    static T[] All<T>() where T : Component
+    {
+        return SceneManager.GetActiveScene().GetRootGameObjects().SelectMany(g => g.GetComponentsInChildren<T>(true)).ToArray();
+    }
+
+    const BindingFlags Private = BindingFlags.Instance | BindingFlags.NonPublic;
+    static readonly Type Driver = typeof(CreatureSpriteAnimator2D);
+    static void Assign(object target, string field, object value, Type type = null)
+    {
+        (type ?? target.GetType()).GetField(field, Private).SetValue(target, value);
+    }
+    public static System.Threading.Tasks.Task<string> Light() => Live("Live", true, false);
+    public static System.Threading.Tasks.Task<string> Chase() => Live("Live", false, false);
+    public static System.Threading.Tasks.Task<string> Impact() => Live("Live", false, true);
+    static async System.Threading.Tasks.Task<string> Live(string design, bool beam, bool impact)
+    {
+        if (!Application.isPlaying || SceneManager.GetActiveScene().name != "MorgueRouteTest")
+        {
+            throw new Exception("Requires MorgueRouteTest in Play");
+        }
+        var level = All<LevelContext2D>().Single();
+        var cam = Camera.main;
+        cam.GetComponent<CameraFollow2D>().enabled = false;
+        Vector2 center = new Vector2(39.25f, -13.85f);
+        cam.transform.position = new Vector3(center.x, center.y, -10);
+        foreach (var e in All<EnemyHealth2D>())
+        {
+            e.gameObject.SetActive(false);
+        }
+        foreach (var c in All<Canvas>())
+        {
+            c.enabled = false;
+        }
+        level.Player.GetComponent<PlayerMotor2D>().enabled = false;
+        level.Player.GetComponent<PlayerAim2D>().enabled = false;
+        level.Player.GetComponent<PlayerWeapon2D>().enabled = false;
+        var player = level.Player.GetComponent<Rigidbody2D>();
+        player.constraints = RigidbodyConstraints2D.FreezeAll;
+        player.position = center + Vector2.right * 2.6f;
+        player.transform.position = player.position;
+        Physics2D.SyncTransforms();
+        level.Flashlight.Acquire();
+        level.Flashlight.AimAt(center);
+        level.Flashlight.SetPower(false);
+        var ambient = All<Light2D>().First(l => l.lightType == Light2D.LightType.Global && l.isActiveAndEnabled);
+        ambient.intensity = beam ? .27f : .69f;
+        ambient.color = Color.white;
+        var prefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/EmergencyShift/Prefabs/Enemies/ShadowStalker.prefab");
+        var actor = level.CreateInstance(prefab, center - Vector2.right * 2.5f, Quaternion.identity);
+        var enemy = actor.GetComponent<ShadowStalker2D>();
+        var driver = actor.GetComponent<StalkerSpriteAnimator>();
+        var spr = actor.transform.Find("Visual/Body").GetComponent<SpriteRenderer>();
+        var rt = RenderTexture.GetTemporary(1280, 720, 24);
+        var pixels = new Texture2D(1280, 720, TextureFormat.RGB24, false);
+        var oldTarget = cam.targetTexture;
+        var oldRate = Time.captureDeltaTime;
+        var log = new System.Text.StringBuilder("frame,time,x,y,state,sprite,eye,beam,exposure,angle,damage\n");
+        string id = design + (beam ? "-beam" : "-chase");
+        try
+        {
+            driver.SpriteSet.Validate();
+            Assign(driver, "walkPhase", 0f, Driver);
+            if (impact)
+            {
+                id = design + "-hurt";
+                cam.orthographicSize = 1.72f;
+                ambient.intensity = .83f;
+                log.Clear();
+                log.AppendLine("frame,x,hp,state,stagger,fold,opening,body,hits,pieces");
+            }
+            var snapshot = enemy.CaptureState();
+            snapshot.state = ShadowStalker2D.BehaviourState.Sneaking;
+            snapshot.aggro = true;
+            snapshot.approach = Vector2.right;
+            snapshot.escape = Vector2.left;
+            enemy.RestoreState(snapshot);
+            driver.RestoreVisualRotation(Quaternion.Euler(0, 0, -90));
+            Time.captureFramerate = 60;
+            float start = Time.time;
+            using (var file = File.Create(Base + id + ".rgb"))
+            {
+                for (int i = 0; i < (beam ? 505 : 250); i++)
+                {
+                    if (i == 225 && beam)
+                    {
+                        level.Flashlight.SetPower(false);
+                    }
+                    if (i == 78 && beam)
+                    {
+                        level.Flashlight.SetPower(true);
+                    }
+                    if (impact && (i == 59 || i == 123))
+                    {
+
+                        Vector2 point = (Vector2)actor.transform.position + new Vector2(.18f, .09f);
+                        enemy.ReceiveBulletHit(i == 59 ? 1 : 100, point, Vector2.left);
+                    }
+                    await Awaitable.EndOfFrameAsync();
+
+                    var prior = RenderTexture.active;
+                    cam.targetTexture = rt;
+                    cam.Render();
+                    RenderTexture.active = rt;
+                    pixels.ReadPixels(new Rect(0, 0, 1280, 720), 0, 0, false);
+                    RenderTexture.active = prior;
+                    cam.targetTexture = oldTarget;
+                    var data = pixels.GetRawTextureData();
+                    file.Write(data, 0, data.Length);
+                    var p = actor.transform.position;
+                    if (impact)
+                    {
+                        var feedback = actor.GetComponent<EnemyHitResponse2D>();
+                        var gore = actor.GetComponent<GoreBurst2D>();
+                        var parts = All<RemainsPartIdentity2D>().Length;
+                        log.AppendLine($"{i},{p.x:F4},{enemy.Health},{enemy.State},{enemy.IsStaggered},{driver.DisplayedBodyFold:F3},{driver.EyeOpen},{spr.sprite.name},{feedback.HitsShown},{parts}");
+                        if (i == 249 && gore.IsSettled)
+                        {
+                            var saved = gore.CaptureRemains();
+                            gore.ValidateRemains(saved);
+                            File.WriteAllText(Base + id + "-remains.json", JsonUtility.ToJson(saved, true));
+                        }
+                        continue;
+                    }
+                    log.AppendLine($"{i},{Time.time - start:F4},{p.x:F4},{p.y:F4},{enemy.State},{spr.sprite.name},{driver.EyeOpen},{level.Flashlight.IsOn},{enemy.LightReactionProgress:F2},{driver.VisualRotation.eulerAngles.z:F2},{enemy.EyeDamageProgress:F2}");
+                }
+            }
+            return id + " " + enemy.State + " " + enemy.transform.position;
+        }
+        finally
+        {
+            File.WriteAllText(Base + id + ".csv", log.ToString());
+            Time.captureDeltaTime = oldRate;
+            cam.targetTexture = oldTarget;
+            RenderTexture.ReleaseTemporary(rt);
+            Object.Destroy(pixels);
+            Object.Destroy(actor);
+        }
+    }
+}

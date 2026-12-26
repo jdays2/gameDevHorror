@@ -77,6 +77,7 @@ namespace EmergencyShift
         protected virtual bool AnimateCompactLocomotion => false;
         protected virtual bool ApplySupportYaw => true;
         protected virtual bool HoldLastBodyOnDeath => false;
+        protected virtual float DisplayedEyeClosure => presentation.Closure;
         protected virtual void ResetDisplayedBodyPosture()
         {
         }
@@ -263,7 +264,7 @@ namespace EmergencyShift
                 visualRoot.rotation = Quaternion.RotateTowards(visualRoot.rotation, Quaternion.Euler(0, 0, angle), turnSpeed * Time.deltaTime);
             }
 
-            int eyeFrame = Mathf.Clamp(Mathf.RoundToInt(presentation.Closure * 3), 0, 3);
+            int eyeFrame = Mathf.Clamp(Mathf.RoundToInt(DisplayedEyeClosure * 3), 0, 3);
             if (dead)
             {
                 if (!HoldLastBodyOnDeath && deathFrames != null && deathFrames.Length > 0)
@@ -342,7 +343,12 @@ namespace EmergencyShift
                 {
                     int eyeFrameIndex = Mathf.Clamp(eyeFrame, 0, eyeFrames.Length - 1);
                     iris.sprite = eyeFrames[eyeFrameIndex];
-                    iris.enabled = !dead;
+                    bool coveringBakedEye = dead && HoldLastBodyOnDeath && bodyRenderer.enabled;
+                    iris.enabled = !dead || coveringBakedEye;
+                    if (coveringBakedEye)
+                    {
+                        iris.color = bodyRenderer.color;
+                    }
                 }
                 else
                 {
@@ -408,7 +414,8 @@ namespace EmergencyShift
             eyeProperties.SetFloat(eyeFrameId, frame);
             eyeProperties.SetFloat(pupilLayerId, isPupil ? 1 : 0);
             eyeProperties.SetVector(gazeOffsetId, gaze);
-            eyeProperties.SetVector(atlasUVPerUnitId, uvPerUnit);
+            // The partially closed eyelid is painted in the iris texture. Only the open iris follows gaze.
+            eyeProperties.SetVector(atlasUVPerUnitId, frame == 0 ? uvPerUnit : Vector4.zero);
             renderer.SetPropertyBlock(eyeProperties);
         }
 

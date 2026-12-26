@@ -34,6 +34,7 @@ namespace EmergencyShift
             get; private set;
         }
         public bool Reacting => remaining > 0;
+        public float ReactionWeight => remaining > 0 ? Mathf.Clamp01(remaining / reactionSeconds) : 0;
 
         public void Configure(Transform root, SpriteRenderer renderer, Sprite blood, Material material)
         {

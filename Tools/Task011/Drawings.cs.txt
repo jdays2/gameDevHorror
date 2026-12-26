@@ -1,0 +1,151 @@
+using UnityEngine;
+using UnityEditor;
+using System;
+using System.Linq;
+using EmergencyShift.Features.Enemies.Config;
+
+public static class Drawings
+{
+    const string Root = "Assets/EmergencyShift/Art/Enemies/Stalker/";
+    const string Dir = Root + "PaleFlesh/Reaction/";
+
+    static Sprite Pose(string sheet, int index, int x, int y, int width, int height, int eyeX, int eyeY, float density)
+    {
+        string name = sheet + index;
+        string path = Dir + name + ".asset";
+        var texture = AssetDatabase.LoadAssetAtPath<Texture2D>(Dir + sheet + ".png");
+        if (!texture || texture.width < x + width || texture.height < y + height)
+        {
+            throw new Exception(sheet);
+        }
+        var pivot = new Vector2((eyeX - x) / (float)width, 1f - (eyeY - y) / (float)height);
+        var sprite = Sprite.Create(texture, new Rect(x, texture.height - y - height, width, height), pivot, density, 0, SpriteMeshType.FullRect);
+        sprite.name = name;
+        var previous = AssetDatabase.LoadAssetAtPath<Sprite>(path);
+        if (previous == null)
+        {
+            AssetDatabase.CreateAsset(sprite, path);
+            return sprite;
+        }
+        EditorUtility.CopySerialized(sprite, previous);
+        UnityEngine.Object.DestroyImmediate(sprite);
+        EditorUtility.SetDirty(previous);
+        AssetDatabase.SaveAssetIfDirty(previous);
+        return previous;
+    }
+
+    public static string Atlas()
+    {
+        const int side = 432;
+        const int size = 8 * side;
+        var atlas = new Texture2D(size, size, TextureFormat.RGBA32, false);
+        try
+        {
+            var rgba = new byte[size * size * 4];
+            for (int i = 0; i < 64; i++)
+            {
+                var pixels = System.IO.File.ReadAllBytes("Library/Task011/Tempo/" + i + ".raw");
+                for (int y = 0; y < side; y++)
+                {
+                    int line = (7 - i / 8) * side + y;
+                    int offset = (line * size + i % 8 * side) * 4;
+                    Buffer.BlockCopy(pixels, y * side * 4, rgba, offset, side * 4);
+                }
+            }
+            atlas.SetPixelData(rgba, 0);
+            atlas.Apply(false, false);
+            string output = Dir + "Stride.png";
+            System.IO.File.WriteAllBytes(output, ImageConversion.EncodeToPNG(atlas));
+            AssetDatabase.ImportAsset(output);
+            var importer = (TextureImporter)AssetImporter.GetAtPath(output);
+            importer.maxTextureSize = 4096;
+            importer.npotScale = TextureImporterNPOTScale.None;
+            importer.textureCompression = TextureImporterCompression.Uncompressed;
+            importer.alphaIsTransparency = true;
+            importer.wrapMode = TextureWrapMode.Clamp;
+            importer.mipmapEnabled = true;
+            importer.filterMode = FilterMode.Trilinear;
+            importer.mipMapBias = -.38f;
+            importer.SaveAndReimport();
+            return output;
+        }
+        finally
+        {
+            UnityEngine.Object.DestroyImmediate(atlas);
+        }
+    }
+
+    public static string Bake()
+    {
+        if (EditorApplication.isPlaying)
+        {
+            throw new Exception("Requires Edit mode");
+        }
+        var poses = new Sprite[] {
+            Pose("Fold",0,12,52,600,581,312,347,358),
+            Pose("Bridge",0,20,32,588,550,308,313,362),
+            Pose("Bridge",1,652,62,567,502,935,311,366),
+            Pose("Bridge",2,32,664,544,437,310,882,373),
+            Pose("Bridge",3,674,673,519,414,929,881,378),
+            Pose("Fold",1,667,129,538,482,934,357,372),
+            Pose("Fold",2,84,718,457,413,313,914,381),
+
+        };
+        int[] order = { 0, 2, 6, 1, 4, 5, 3, 7 };
+        var walk = new Sprite[64];
+        for (int i = 0; i < walk.Length; i++)
+        {
+            int x = i % 8 * 432;
+            int y = i / 8 * 432;
+            walk[i] = Pose("Stride", i, x, y, 432, 432, x + 216, y + 216, 224);
+        }
+        var retreat = new Sprite[8];
+        for (int i = 0; i < 8; i++)
+        {
+            int x = new[] { 215, 577, 952, 1323 }[i % 4];
+            int y = i < 4 ? 274 : 756;
+            retreat[i] = Pose("Retreat", i, x - 166, y - 190, 332, 380, x, y, 229);
+        }
+        string path = Dir + "StalkerPaper.asset";
+        var bank = AssetDatabase.LoadAssetAtPath<StalkerSpriteSet>(path);
+        if (bank == null)
+        {
+            bank = ScriptableObject.CreateInstance<StalkerSpriteSet>();
+            AssetDatabase.CreateAsset(bank, path);
+        }
+        var so = new SerializedObject(bank);
+        so.FindProperty("phases").intValue = 64;
+        so.FindProperty("closureRows").intValue = 8;
+        so.FindProperty("closureSeconds").floatValue = .215f;
+        so.FindProperty("compactWalkingFold").floatValue = 3f / 7f;
+        so.FindProperty("compactStrideScale").floatValue = .98f;
+        so.FindProperty("impactFold").floatValue = .25f;
+        var list = so.FindProperty("frames");
+        list.arraySize = 512;
+
+        for (int i = 0; i < 512; i++)
+        {
+            int row = i / 64;
+            Sprite frame;
+            if (row == 0)
+            {
+                frame = walk[i];
+            }
+            else
+            {
+                frame = poses[new[] { 0, 1, 2, 5, 3, 4, 6 }[row - 1]];
+            }
+            list.GetArrayElementAtIndex(i).objectReferenceValue = frame;
+        }
+        var backing = so.FindProperty("retreatFrames");
+        backing.arraySize = 64;
+        for (int i = 0; i < 64; i++)
+        {
+            backing.GetArrayElementAtIndex(i).objectReferenceValue = retreat[order[i / 8]];
+        }
+        so.ApplyModifiedPropertiesWithoutUndo();
+        bank.Validate();
+        AssetDatabase.SaveAssetIfDirty(bank);
+        return AssetDatabase.AssetPathToGUID(path);
+    }
+}

@@ -10,6 +10,7 @@ namespace EmergencyShift
         [SerializeField] private StalkerSpriteSet spriteSet;
         [SerializeField] private CreatureAttackSpriteSet attackSpriteSet;
         private readonly CreatureAttackSpritePlayback attackPlayback = new CreatureAttackSpritePlayback();
+        private EnemyHitResponse2D impact;
         private float displayedBodyFold;
         private bool hasDisplayedBodyFold;
         public float DisplayedBodyFold => displayedBodyFold;
@@ -17,6 +18,8 @@ namespace EmergencyShift
         protected override bool AnimateCompactLocomotion => spriteSet != null;
         protected override bool ApplySupportYaw => spriteSet == null;
         protected override bool HoldLastBodyOnDeath => spriteSet != null;
+        private float Flinch => impact != null && spriteSet != null ? impact.ReactionWeight : 0;
+        protected override float DisplayedEyeClosure => Mathf.Max(base.DisplayedEyeClosure, Flinch);
         protected override float LocomotionStrideScale => spriteSet != null ? spriteSet.StrideScale(displayedBodyFold) : 1;
         protected override float BodyFoldTarget => spriteSet != null && Presentation.BodyPosture == EnemyBodyPosture.CompactWalking
             ? spriteSet.CompactWalkingFold : base.BodyFoldTarget;
@@ -24,6 +27,7 @@ namespace EmergencyShift
         protected override void Awake()
         {
             base.Awake();
+            impact = GetComponent<EnemyHitResponse2D>();
             if (behaviour == null)
             {
                 behaviour = GetComponent<ShadowStalker2D>();
@@ -65,7 +69,8 @@ namespace EmergencyShift
             {
                 return base.TrySelectLocomotionFrame(phase, out sprite, out frame);
             }
-            float bodyTarget = BodyFoldTarget;
+            // Flinch never overrides a stronger light response and never moves the collider.
+            float bodyTarget = Mathf.Max(BodyFoldTarget, spriteSet.ImpactFold * Flinch);
             if (!hasDisplayedBodyFold)
             {
                 displayedBodyFold = bodyTarget;
@@ -73,7 +78,7 @@ namespace EmergencyShift
             }
             displayedBodyFold = Mathf.MoveTowards(displayedBodyFold, bodyTarget, Time.deltaTime / spriteSet.ClosureSeconds);
             frame = spriteSet.FrameIndex(phase, displayedBodyFold);
-            sprite = spriteSet.Frame(frame);
+            sprite = spriteSet.LocomotionFrame(frame, Presentation.IsCompactWalking);
             return true;
         }
 

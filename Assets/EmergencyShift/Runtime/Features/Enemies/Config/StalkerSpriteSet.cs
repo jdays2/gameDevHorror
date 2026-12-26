@@ -15,6 +15,10 @@ namespace EmergencyShift.Features.Enemies.Config
         [SerializeField, Range(.1f, 1)] private float compactStrideScale = .6f;
         [SerializeField] private Sprite[] frames;
 
+        [SerializeField, Tooltip("Optional backing steps, one whole sprite per movement phase.")]
+        private Sprite[] retreatFrames;
+        [SerializeField, Range(0, .5f)] private float impactFold;
+        public float ImpactFold => impactFold;
         public int Phases => phases;
         public int ClosureRows => closureRows;
         public float ClosureSeconds => closureSeconds;
@@ -31,14 +35,33 @@ namespace EmergencyShift.Features.Enemies.Config
 
         public Sprite Frame(int index) => frames[index];
 
+        public Sprite LocomotionFrame(int index, bool retreating)
+        {
+            // A moving foot must never appear in the middle of a stationary fold.
+            int compactRow = Mathf.RoundToInt(compactWalkingFold * (closureRows - 1));
+            if (retreating && retreatFrames != null && retreatFrames.Length > 0 && index / phases == compactRow)
+            {
+                return retreatFrames[index % phases];
+            }
+            return Frame(index);
+        }
+
         public void Validate()
         {
-            if (phases < 2 || closureRows < 2 || !float.IsFinite(closureSeconds) || closureSeconds < .01f ||
+            if (!float.IsFinite(impactFold) || impactFold < 0 || impactFold > .5f ||
+                phases < 2 || closureRows < 2 || !float.IsFinite(closureSeconds) || closureSeconds < .01f ||
                 !float.IsFinite(compactWalkingFold) || compactWalkingFold < .1f || compactWalkingFold > .9f ||
                 !float.IsFinite(compactStrideScale) || compactStrideScale < .1f || compactStrideScale > 1 ||
                 frames == null || frames.Length != phases * closureRows)
             {
                 throw new InvalidOperationException("Incomplete Stalker sprite matrix: " + name);
+            }
+            if (retreatFrames != null && retreatFrames.Length > 0)
+            {
+                if (retreatFrames.Length != phases || Array.Exists(retreatFrames, sprite => sprite == null))
+                {
+                    throw new InvalidOperationException("Incomplete Stalker retreat cycle: " + name);
+                }
             }
             foreach (Sprite frame in frames)
             {
