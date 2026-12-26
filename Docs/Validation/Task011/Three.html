@@ -5,16 +5,18 @@ h1{font-size:clamp(22px,3vw,32px);margin:0 0 14px;letter-spacing:-.04em}small,a{
 button:hover,button[aria-pressed=true]{background:#a8e7cd;color:#111618}video{display:block;width:100%;height:min(64vh,896px);background:#14161b;margin:12px 0;object-fit:contain}
 input{width:100%;accent-color:#a8e7cd}output{font-variant-numeric:tabular-nums;color:#ddd}p{color:#c8cccf;margin:10px 0;font-size:15px}#anchor{margin-left:auto}#tools{margin-top:12px} @media(max-width:690px){video{height:70vw}button,select{font-size:14px;padding:6px 8px}}
 </style>
-<header><h1>Три вида · Записи Unity</h1><div class="row"><a href="Stalker-Sprites.html">Сталкер</a><a href="Sleeper.html">Спящий</a><a href="Twins.mp4">Вместе</a></div><small>60 кадров/с</small></header>
+<header><h1>Три вида · Записи Unity</h1><div class="row"><a href="Stalker-Sprites.html">Сталкер</a><a href="Sleeper.html">Спящий</a><a href="Twins.mp4">Два вида рядом</a></div><small>60 кадров/с</small></header>
 <div class="row" id="nav"></div>
-<video playsinline muted autoplay loop preload="auto" poster="Three.png"></video>
+<video playsinline muted autoplay loop preload="auto" poster="Encounter.png"></video>
 <div class="row" id="marks"></div>
 <div class="row" id="tools"><button id="pause">Пауза</button><button id="back">−1 кадр</button><button id="next">+1 кадр</button><select aria-label="Скорость"><option value="1">1×</option><option value=".5">0,5×</option><option value=".25">0,25×</option></select><output></output><a id="anchor">Открыть MP4</a></div>
 <input type="range" min="0" value="0" aria-label="Кадр"><p id="note"></p>
 <script>
 const $=s=>document.querySelector(s), film=$('video'),bar=$('input'),list=[
-['Все три','Three','Сверху — исходные записи, снизу — результат. Три отдельных прогона в одном масштабе. Сначала скорость игры, затем повтор в четыре раза медленнее.',{'Бег':0,'Свет':80,'Атака':170,'Медленно':260,'Свет ×¼':580,'Удар ×¼':940}],
-['Игровая камера','ScorpionRoom','MechanicsSandbox, комната R04. Штатный свет и обычное слежение камеры. Игрок перемещён в комнату для проверки, запас здоровья увеличен.',{'Начало':0,'Фонарь':48,'Стая':125,'Разворот':202}],
+['Одна комната','Encounter','Одна запись из R04. Сталкер слева, Спящий справа, в центре четыре Скорпиона. Луч сначала направлен на Спящего, затем на Сталкера. Для обзора камера движется вверх, включён рассеянный свет и скрыты подписи.',{'Старт':0,'Фонарь':14,'Подъём':52,'Шаг':108,'Испуг':120,'Отход':133,'Атака':150,'Пауза Сталкера':196}],
+['Камера игрока','FromPlayer','Тот же сценарий при штатном освещении и слежении камеры в R04. Игрок на месте, направление фонаря задано для сравнения. Стая сближается даже в свете.',{'Свет':14,'Подъём':52,'Поворот луча':68,'Испуг':118,'Отход':131,'Атака':149,'Темнота':212}],
+['До и после','Three','Сверху — исходные записи, снизу — результат. Три отдельных прогона в одном масштабе. Сначала скорость игры, затем повтор в четыре раза медленнее.',{'Бег':0,'Свет':80,'Атака':170,'Медленно':260,'Свет ×¼':580,'Удар ×¼':940}],
+['Скорпионы в темноте','ScorpionRoom','MechanicsSandbox, комната R04. Штатный свет и обычное слежение камеры. Игрок перемещён в комнату для проверки, запас здоровья увеличен.',{'Начало':0,'Фонарь':48,'Стая':125,'Разворот':202}],
 ['Стая','ScorpionAfter-pack','Четыре Скорпиона в R04. Камера зафиксирована для обзора комнаты, добавлен белый свет. Общая тревога срабатывает один раз. Игрок при столкновении смещается за верхний край кадра.',{'Старт':0,'Удар':52,'Фонарь':95,'Разворот':190}],
 ['Бег до','ScorpionBefore','Четвёртый Скорпион из стаи. Камера следует за телом. При 60 кадрах в секунду отдельные фазы повторялись, потом была заметна перескочившая вперёд лапа.',{'Старт':0,'Прямая':20,'Поворот':165}],
 ['Бег после','ScorpionAfter','Та же дистанция и масштаб. Рисунки тела и глаз выбираются по видимому перемещению между обновлениями физики.',{'Старт':0,'Прямая':20,'Поворот':165}],
@@ -25,7 +27,7 @@ function button(parent,label,action){const b=document.createElement('button');b.
 function frame(){return Math.floor(film.currentTime*60+.001)}
 function step(v){film.pause();film.currentTime=(Math.min(+bar.max,Math.max(0,v))+.1)/60}
 function openClip(i){
- let [,name,caption,marks]=list[i];film.src=name+'.mp4';film.poster=i===0?'Three.png':'';film.playbackRate=+$('select').value;$('#anchor').href=film.src;
+ let [,name,caption,marks]=list[i];film.src=name+'.mp4';film.poster=['Encounter','Three'].includes(name)?name+'.png':'';film.playbackRate=+$('select').value;$('#anchor').href=film.src;
  $('#note').textContent=caption;$('#marks').replaceChildren();for(let [title,f] of Object.entries(marks))button('#marks',title,()=>step(f));
  [...$('#nav').children].forEach((b,j)=>b.setAttribute('aria-pressed',i===j));film.play().catch(()=>{});
 }

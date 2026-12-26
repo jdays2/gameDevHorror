@@ -1,0 +1,143 @@
+using System;
+using System.IO;
+using System.Linq;
+using System.Text;
+using System.Threading.Tasks;
+using EmergencyShift;
+using EmergencyShift.Features.Scorpion.View;
+using UnityEditor;
+using UnityEngine;
+using UnityEngine.Rendering.Universal;
+using UnityEngine.SceneManagement;
+using Object = UnityEngine.Object;
+
+public static class Encounter
+{
+    public static Task<string> Run() => Capture(true);
+    public static Task<string> CameraView() => Capture(false);
+
+    private static async Task<string> Capture(bool overview)
+    {
+        var path = overview ? "Library/Task011/Encounter" : "Library/Task011/FromPlayer";
+        if (!Application.isPlaying)
+        {
+            throw new InvalidOperationException("Play Mode required");
+        }
+
+        await SceneManager.LoadSceneAsync("MechanicsSandbox", LoadSceneMode.Single);
+        await Awaitable.NextFrameAsync();
+        var map = SceneManager.GetActiveScene();
+        var roots = map.GetRootGameObjects();
+        var level = roots.SelectMany(root => root.GetComponentsInChildren<LevelContext2D>()).Single();
+        var pack = roots.SelectMany(root => root.GetComponentsInChildren<ScorpionPack2D>()).Single();
+        var actors = pack.Members.ToArray();
+        if (map.name != "MechanicsSandbox" || actors.Length != 4)
+        {
+            throw new InvalidOperationException("Requires R04 with the original pack");
+        }
+
+        var camera = Camera.main;
+        var follow = camera.GetComponent<CameraFollow2D>();
+        if (overview)
+        {
+            follow.enabled = false;
+            foreach (var label in roots.SelectMany(root => root.GetComponentsInChildren<TextMesh>()))
+            {
+                label.GetComponent<MeshRenderer>().enabled = false;
+            }
+            foreach (var label in roots.SelectMany(root => root.GetComponentsInChildren<TMPro.TMP_Text>()))
+            {
+                label.enabled = false;
+            }
+            var ambient = roots.SelectMany(root => root.GetComponentsInChildren<Light2D>())
+                .First(light => light.lightType == Light2D.LightType.Global && light.isActiveAndEnabled);
+            ambient.intensity = .60f;
+            ambient.color = Color.white;
+        }
+        level.Player.SetHealthCapacity(100, 100);
+        level.Player.GetComponent<PlayerMotor2D>().enabled = false;
+        level.Player.GetComponent<PlayerWeapon2D>().enabled = false;
+        var aim = level.Player.GetComponent<PlayerAim2D>();
+        var player = level.Player.GetComponent<Rigidbody2D>();
+        player.constraints = RigidbodyConstraints2D.FreezeAll;
+        player.position = new Vector2(50.12f, -9.85f);
+        player.transform.position = player.position;
+
+        const string folder = "Assets/EmergencyShift/Prefabs/Enemies/";
+        var warm = level.CreateInstance(AssetDatabase.LoadAssetAtPath<GameObject>(folder + "ShadowStalker.prefab"),
+            new Vector2(45.8f, -9.72f), Quaternion.identity);
+        var cold = level.CreateInstance(AssetDatabase.LoadAssetAtPath<GameObject>(folder + "Sleeper.prefab"),
+            new Vector2(53.7f, -10.35f), Quaternion.identity);
+        var stalker = warm.GetComponent<ShadowStalker2D>();
+        var sleeper = cold.GetComponent<Sleeper2D>();
+        var first = warm.transform.Find("Visual/Body").GetComponent<SpriteRenderer>();
+        var second = cold.transform.Find("Visual/Body").GetComponent<SpriteRenderer>();
+        var state = stalker.CaptureState();
+        state.state = ShadowStalker2D.BehaviourState.Sneaking;
+        state.aggro = true;
+        state.approach = (player.position - (Vector2)warm.transform.position).normalized;
+        state.escape = -state.approach;
+        stalker.RestoreState(state);
+        warm.GetComponent<StalkerSpriteAnimator>().RestoreVisualRotation(Quaternion.Euler(0, 0, -92));
+        cold.GetComponent<SleeperSpriteAnimator>().RestoreVisualRotation(Quaternion.Euler(0, 0, 82));
+        Physics2D.SyncTransforms();
+        if (!overview)
+        {
+            follow.SnapToTarget();
+        }
+        level.Flashlight.Acquire();
+        level.Flashlight.SetPower(false);
+
+        var rt = RenderTexture.GetTemporary(1280, 720, 24);
+        var tex = new Texture2D(1280, 720, TextureFormat.RGB24, false);
+        var target = camera.targetTexture;
+        var active = RenderTexture.active;
+        var dt = Time.captureDeltaTime;
+        var log = new StringBuilder("frame,beam,stalker,x,y,body,sleeper,x2,y2,body2,alarm,hunting,striking,halfHeight\n");
+        try
+        {
+            Time.captureFramerate = 60;
+            using var file = File.Create(path + ".rgb");
+            for (int i = 0; i < 300; i++)
+            {
+                float sweep = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(56, 85, i));
+                var focus = Vector2.Lerp(cold.transform.position, warm.transform.position, sweep);
+                aim.SetScriptedTarget(focus);
+                level.Flashlight.AimAt(focus);
+                if (i == 14 || i == 212)
+                {
+                    level.Flashlight.SetPower(i == 14);
+                }
+                await Awaitable.EndOfFrameAsync();
+                if (overview)
+                {
+                    float pan = Mathf.SmoothStep(-12.50f, -10.60f, Mathf.InverseLerp(12, 168, i));
+                    camera.transform.position = new Vector3(49.5f, pan, -10);
+                }
+                camera.targetTexture = rt;
+                camera.Render();
+                RenderTexture.active = rt;
+                tex.ReadPixels(new Rect(0, 0, 1280, 720), 0, 0, false);
+                RenderTexture.active = active;
+                camera.targetTexture = target;
+                var bytes = tex.GetRawTextureData();
+                file.Write(bytes, 0, bytes.Length);
+                var a = warm.transform.position;
+                var b = cold.transform.position;
+                log.AppendLine(FormattableString.Invariant($"{i},{level.Flashlight.IsOn},{stalker.State},{a.x:F3},{a.y:F3},{first.sprite.name},{sleeper.State},{b.x:F3},{b.y:F3},{second.sprite.name},{pack.AlarmCount},{actors.Count(m => m.HasAggro)},{actors.Count(m => m.IsAttacking)},{camera.orthographicSize:F2}"));
+            }
+            return $"R04 {stalker.State} {sleeper.State} pack={actors.Length} zoom={camera.orthographicSize}";
+        }
+        finally
+        {
+            File.WriteAllText(path + ".csv", log.ToString());
+            Time.captureDeltaTime = dt;
+            RenderTexture.active = active;
+            camera.targetTexture = target;
+            RenderTexture.ReleaseTemporary(rt);
+            Object.Destroy(tex);
+            Object.Destroy(warm);
+            Object.Destroy(cold);
+        }
+    }
+}

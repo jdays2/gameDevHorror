@@ -31,3 +31,13 @@ foreach ($name in 'ScorpionBefore','ScorpionAfter','ScorpionHit') {
         if ($LASTEXITCODE) { throw $id }
     }
 }
+foreach ($id in 'Encounter','FromPlayer') {
+    if (!(Test-Path "$dir/$id.rgb")) { continue }
+    & $ffmpeg @common @raw -s:v 1280x720 -i "$dir/$id.rgb" -vf vflip @mp4 "$output/$id.mp4"
+    if ($LASTEXITCODE) { throw $id }
+    Copy-Item "$dir/$id.csv" $output
+}
+if (Test-Path "$output/Encounter.mp4") {
+    & $ffmpeg @common -i "$output/Encounter.mp4" -vf "select=eq(n\,120)" -frames:v 1 "$output/Encounter.png"
+    if ($LASTEXITCODE) { throw "Encounter.png" }
+}
