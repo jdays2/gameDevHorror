@@ -1,15 +1,11 @@
 (()=>{
-    const report={combinations:0,frames:0,stepError:0,joinError:0,gripError:0,seamError:0,maxReach:0,worst:[],jumps:[],clips:[],maxRadius:0,beamError:0,matrix:[]}
-    const keys=[torso,head,pistol,shotgun,lamp,...body.flatMap(b=>[b.boot,b.sleeve,b.forearm,b.hand,b.shin])]
-    function points(){
-        actor.updateMatrixWorld(true)
-        return keys.map(o=>o.getWorldPosition(v()))
+    const report={combinations:0,frames:0,stepError:0,joinError:0,gripError:0,seamError:0,beamError:0,maxJump:0,jumps:[],matrix:[]}
+    function points(p){
+        return [p.core,p.head,p.pistol,p.gun,p.lamp,p.light,...p.arms.flatMap(a=>[a.shoulder,a.elbow,a.hand]),...p.feet.map(f=>f.pos)]
     }
     function compare(a,b){
-        return Math.max(...a.map((p,i)=>p.distanceTo(b[i])))
-    }
-    function feetWorld(s,i){
-        return add(s.world,s.feet[i].pos)
+        const q=points(b)
+        return Math.max(...points(a).map((p,i)=>dist(p,q[i])))
     }
     for(const [k,def] of Object.entries(actions)){
         for(const i of def[2]||[0,1,2,3,4,5]){
@@ -18,65 +14,45 @@
             report.matrix.push({clip:k,equipment:i,seconds:len,directions:dirs,loop:!!def[3]})
             for(let d=0;d<dirs;d++){
                 report.combinations++
-                let first,last,previous,max=0,at=0,jump=0,jtime=0
-                for(let f=0;f<=Math.round(len*60);f++){
+                let first,prev
+                for(let f=0;f<=Math.ceil(len*60);f++){
                     const t=Math.min(f/60,len)
-                    const r=pose(k,i,t,d)
+                    const p=pose(k,i,t,d)
+                    if(!points(p).every(q=>Number.isFinite(q.x+q.y))) throw Error('Invalid joint '+k)
                     report.frames++
-                    const p=points()
-                    if(!p.every(q=>Number.isFinite(q.length()))) throw Error('NaN '+k)
-                    const radius=Math.max(...p.map(pt=>Math.hypot(pt.x,pt.z)))
-                    const edge=k==='death'?1.49:1.26
-                    report.maxRadius=Math.max(report.maxRadius,radius)
-                    if(radius+.14>edge&&report.clips.length<10) report.clips.push([k,i,t,radius])
-                    if(i%2&&i>=2&&['idle','walk','fire','rack','track'].includes(k)){
-                        const weapon=i===3?pistol:shotgun
-                        const u=weapon.getWorldDirection(v())
-                        const z=lamp.getWorldDirection(v())
-                        report.beamError=Math.max(report.beamError,Math.abs(u.x*z.z-u.z*z.x))
-                    }
                     if(!first) first=p
-                    if(last&&compare(p,last)>jump){
-                        jump=compare(p,last)
-                        jtime=t
-                    }
-                    last=p
-                    if(previous&&['walk','track','search','start','stop','turn','demo'].includes(k)){
-                        for(let j=0;j<2;j++){
-                            if(r.feet[j].lift<1e-8&&previous.feet[j].lift<1e-8){
-                                report.stepError=Math.max(report.stepError,feetWorld(r,j).distanceTo(feetWorld(previous,j)))
+                    if(prev){
+                        const jump=compare(p,prev)
+                        report.maxJump=Math.max(jump,report.maxJump)
+                        if(jump>14&&report.jumps.length<10) report.jumps.push([k,i,t,jump])
+                        if(k!=='death'){
+                            for(let j=0;j<2;j++){
+                                if(p.feet[j].lift<1e-8&&prev.feet[j].lift<1e-8){
+                                    const a=add(p.world,p.feet[j].pos)
+                                    const b=add(prev.world,prev.feet[j].pos)
+                                    report.stepError=Math.max(report.stepError,dist(a,b))
+                                }
                             }
                         }
                     }
-                    previous=r
-                    if(r.longest>max){
-                        max=r.longest
-                        at=t
-                    }
                     if(['fire','rack','track','walk','idle'].includes(k)&&i>=2){
-                        const contact=i<4?pistol:shotgun
-                        report.gripError=Math.max(report.gripError,body[0].hand.position.distanceTo(contact.position))
-                        if(i>3){
-                            const grip=add(shotgun.position,v(.012,.004,pump.position.z).applyQuaternion(shotgun.quaternion))
-                            report.gripError=Math.max(report.gripError,body[1].hand.position.distanceTo(grip))
-                        }
+                        report.gripError=Math.max(report.gripError,dist(p.arms[1].hand,i<4?p.pistol:p.gun))
+                        const support=i<4?local(p.pistol,p.pa,-8,1):p.fore
+                        report.gripError=Math.max(report.gripError,dist(p.arms[0].hand,support))
+                        if(i%2) report.beamError=Math.max(report.beamError,Math.abs(p.yaw-(i<4?p.pa:p.ga)))
                     }
+                    prev=p
                 }
-                if(def[3]) report.seamError=Math.max(report.seamError,compare(first,last))
-                report.maxReach=Math.max(max,report.maxReach)
-                if(max>.704&&d===0) report.worst.push([k,i,at,max])
-                if(jump>.136&&d===0) report.jumps.push([k,i,jtime,jump])
+                if(def[3]) report.seamError=Math.max(report.seamError,compare(first,prev))
             }
         }
     }
     for(let d=0;d<8;d++){
+        const a=gait('start',.3,d),b=gait('walk',0,d),c=gait('stop',0,d)
         for(let j=0;j<2;j++){
-            const start=gait('start',.3,d)
-            const stop=gait('stop',0,d)
-            const stride=gait('walk',0,d)
-            report.joinError=Math.max(report.joinError,start.feet[j].pos.distanceTo(stride.feet[j].pos),stop.feet[j].pos.distanceTo(stride.feet[j].pos))
+            report.joinError=Math.max(report.joinError,dist(a.feet[j].pos,b.feet[j].pos),dist(b.feet[j].pos,c.feet[j].pos))
         }
     }
-    report.pass=report.stepError<1e-6&&report.gripError<1e-6&&report.joinError<1e-6&&report.seamError<1e-6&&report.beamError<1e-6&&!report.clips.length&&!report.jumps.length&&!report.worst.length
+    report.pass=report.stepError<1e-6&&report.gripError<1e-6&&report.joinError<1e-6&&report.seamError<1e-6&&report.beamError<1e-6&&!report.jumps.length
     return report
 })()

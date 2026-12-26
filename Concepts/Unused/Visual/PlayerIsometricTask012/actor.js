@@ -1,201 +1,218 @@
 "use strict";
-const T=THREE, PI=Math.PI, {sin,cos}=Math
-const v=(x=0,y=0,z=0)=>new T.Vector3(x,y,z)
-const up=v(0,1,0), forward=v(0,0,1), side=v(1)
-const clamp=x=>Math.min(1,Math.max(0,x))
-const mix=(a,b,x)=>a+(b-a)*x
+// Coordinates are on the drawing plane. The figure looks up. One unit = 100 drawing pixels.
+const PI=Math.PI,{sin,cos}=Math
+const clamp=x=>Math.max(0,Math.min(1,x))
+const mix=(a,b,t)=>a+(b-a)*t
 function ease(a,b,t){
-    const x=clamp((t-a)/(b-a))
-    return x*x*(3-2*x)
+    const u=clamp((t-a)/(b-a))
+    return u*u*(3-2*u)
 }
 const pulse=(a,b,c,d,t)=>ease(a,b,t)*(1-ease(c,d,t))
-const lerp=(a,b,t)=>a.clone().lerp(b,t)
-const add=(a,...rest)=>rest.reduce((p,q)=>p.add(q),a.clone())
-const offset=(p,q,s)=>p.clone().addScaledVector(q,s)
-const turn=(p,angle)=>p.clone().applyAxisAngle(up,angle)
-const renderer=new T.WebGLRenderer({antialias:true,preserveDrawingBuffer:true,alpha:true})
-const scene=new T.Scene(), camera=new T.OrthographicCamera(-2,2,1,-1,.01,24)
-renderer.shadowMap.enabled=true
-renderer.shadowMap.type=T.PCFShadowMap
-function group(parent,x=0,y=0,z=0){
-    const g=new T.Group()
-    parent.add(g)
-    g.position.set(x,y,z)
-    return g
-}
-const cloth=0x36575b, dark=0x223c43, stripe=0xede1bf, gold=0xd5922f, fold=0xa6621c
-const black=0x191e25, rubber=0x2b3035, steel=0x64737a, iron=0x37434c, leather=0x684635
-const paints=new Map()
-function part(parent,geometry,c,x=0,y=0,z=0){
-    if(!paints.has(c)) paints.set(c,new T.MeshLambertMaterial({color:c,flatShading:true}))
-    const m=new T.Mesh(geometry,paints.get(c))
-    m.position.set(x,y,z)
-    m.castShadow=m.receiveShadow=true
-    parent.add(m)
-    return m
-}
-function box(p,c,x,y,z,w,h,d){
-    return part(p,new T.BoxGeometry(w,h,d),c,x,y,z)
-}
-function oval(p,c,x,y,z,w,h,d,n=12){
-    const m=part(p,new T.SphereGeometry(1,n,8),c,x,y,z)
-    m.scale.set(w,h,d)
-    return m
-}
-function tube(p,c,x,y,z,r,h,axis='z',n=12){
-    const m=part(p,new T.CylinderGeometry(r,r,h,n),c,x,y,z)
-    if(axis==='z') m.rotation.x=PI/2
-    if(axis==='x') m.rotation.z=PI/2
-    return m
-}
-// Cross sections [height, width radius, depth radius, forward shift, lateral shift].
-function tailor(p,c,sections,n=12,wrinkle=0){
-    const positions=[],indices=[]
-    sections.forEach(([y,w,d,z=0,x=0],j)=>{
-        for(let i=0;i<n;i++){
-            const a=2*PI*(i+.5)/n
-            const k=1+wrinkle*sin(i*21+j*13)
-            positions.push(x+w*sin(a)*k,y,z+d*cos(a)*k)
-            if(!j) continue
-            const b=j*n+i,e=j*n+(i+1)%n
-            indices.push(b-n,e-n,b,b,e-n,e)
+const v=(x=0,y=0)=>({x,y})
+const add=(p,q)=>v(p.x+q.x,p.y+q.y)
+const rotate=(p,a)=>v(p.x*cos(a)-p.y*sin(a),p.y*cos(a)+p.x*sin(a))
+const lerp=(p,q,t)=>v(mix(p.x,q.x,t),mix(p.y,q.y,t))
+const dist=(a,b)=>Math.hypot(b.x-a.x,b.y-a.y)
+const local=(p,a,x,y)=>add(p,rotate(v(x,y),a))
+const ink='#10191c', teal='#36565a', shade='#203539', edge='#668486'
+const ochre='#ca8533', amber='#e2a54a', rust='#89502a', tape='#e2d7af'
+const slate='#303a40', black='#182126', steel='#718187', bone='#adbbaf'
+const stamps=new Map()
+function brush(g){
+    g.lineCap='round'
+    g.lineJoin='round'
+    function path(d,fill,line=ink,w=1.6){
+        let p=stamps.get(d)
+        if(!p){
+            p=new Path2D(d)
+            stamps.set(d,p)
         }
-    })
-    const start=(sections.length-1)*n
-    for(let i=1;i<n-1;i++) indices.push(0,i+1,i,start,start+i,start+i+1)
-    const mesh=new T.BufferGeometry()
-    mesh.setAttribute('position',new T.Float32BufferAttribute(positions,3))
-    mesh.setIndex(indices)
-    mesh.computeVertexNormals()
-    return part(p,mesh,c)
+        if(fill){
+            g.fillStyle=fill
+            g.fill(p)
+        }
+        if(line){
+            g.lineWidth=w
+            g.strokeStyle=line
+            g.stroke(p)
+        }
+    }
+    function box(x,y,w,h,r,c,outline=ink,weight=1.15){
+        g.beginPath()
+        g.roundRect(x,y,w,h,r)
+        g.fillStyle=c
+        g.fill()
+        if(outline){
+            g.lineWidth=weight
+            g.strokeStyle=outline
+            g.stroke()
+        }
+    }
+    function stamp(p,a,fn,sx=1,sy=1){
+        g.save()
+        g.translate(p.x,p.y)
+        g.rotate(a)
+        g.scale(sx,sy)
+        fn()
+        g.restore()
+    }
+    const mark=(d,c,w=1)=>path(d,null,c,w)
+    function boot(){
+        path('M-7 9L-8 -4Q-8 -14 -4 -16Q4 -19 7 -13L8 -4L7 8Q5 12 -7 9Z',black)
+        path('M-7 -7Q-5 -19 4 -14L7 -8Q0 -10 -7 -7Z','#455055',null)
+        mark('M-4 -6L4 -4M-4 -3L4 -1M-4 0L4 2',steel,1.25)
+        box(-8,2,16,8,2,teal)
+        mark('M-6 5L6 5',tape,2)
+    }
+    function coat(){
+        path('M-32 6Q-36 -4 -29 -11L-19 -16L-9 -14H12L21 -16L30 -9Q36 -4 32 7L21 13L14 23L-16 23L-22 13Z',shade)
+        path('M-26 7L-29 0L-25 -10L-15 -14L-7 0L16 -12L25 -10L31 1L26 7L14 10L-11 14Z',teal,null)
+        path('M-29 5L-33 -3L-28 -11L-18 -15Q1 -19 22 -14L30 -9L32 -2L28 7L16 6L9 14L-14 13L-20 6Z',ochre)
+        path('M-30 1L-27 -8L-16 -13L-19 -6L-24 -4L-23 0ZM16 -11L26 -9L30 -4L26 -1L21 -6Z',amber,null)
+        mark('M-30 0L-25 4L-22 3M24 4L29 2',rust,1.8)
+        for(const s of [-1,1]) stamp(v(18*s,0),-.15*s,()=>{
+            box(-3,-14,6,29,2,black)
+            box(-3.5,-9,7,5,.8,steel)
+            box(-2,-8,4,2,0,black,null)
+        })
+        box(-18,10,36,18,4,black)
+        box(-15,14,30,15,3,'#873d33')
+        box(-14,14,28,5,2,'#b1563e',null)
+        mark('M-5 22H5M0 17V27',tape,3.3)
+        for(const s of [-1,1]){
+            box(10*s-2,12,4,18,1,slate)
+            box(10*s-2.3,23,4.6,3,.4,steel)
+        }
+        box(-18,8,36,7,3,'#766146')
+        mark('M-14 10L12 10',bone,1)
+    }
+    function hood(){
+        path('M-16 -8Q-12 -16 -4 -17Q11 -19 16 -9L18 1L15 11L7 15L-5 16L-14 12L-18 2Z',rust)
+        path('M-11 -9Q-11 -21 -5 -23L5 -23Q13 -19 12 -9Z',black)
+        path('M-13 -12L-13 -18Q-8 -22 0 -20Q8 -22 13 -18L12 -11Z','#27464c',ink,1.25)
+        mark('M-10 -18L-5 -19M2 -19L9 -18','#8eb3ae',1.35)
+        path('M-16 -5L-15 -13Q-7 -18 2 -16L13 -14L16 -5L14 5Q12 12 3 13L-6 12L-14 7Z',ochre,ink,1.35)
+        path('M-15 -8L-11 -13L-4 -14L-8 -10L-6 -8L-11 -6L-13 2Z',amber,null)
+        path('M-12 5L-5 8L-9 3L-2 8L7 8L10 5L8 9L14 3Q8 16 -6 11Z',rust,null)
+        path('M-3 -15L2 -15L3 -4L2 11L-2 12L-2 -1Z',tape,null)
+        mark('M-13 -10Q-7 -14 0 -13M4 -13L12 -11','#ffcf78',.9)
+        mark('M-13 -1L-9 2M9 -8L12 -5M-9 10L-5 11M8 3L12 1',rust,1.05)
+    }
+    function leg(a,b){
+        stamp(a,Math.atan2(b.y-a.y,b.x-a.x)-PI/2,()=>{
+            box(-8,-5,16,dist(a,b)+8,6,shade)
+            const length=dist(a,b)
+            if(length>16){
+                box(-7,-1,14,length*.52,5,teal,shade)
+                box(-7,length*.5-3,14,10,3,slate)
+                box(-6,length*.5,11,4,1,steel,null)
+                box(-7,length*.79-3,14,5,0,tape,null)
+            }
+            mark('M-5 0L-5 6',edge,1.2)
+        })
+    }
+    function sleeve(a,b,upper){
+        const len=dist(a,b)
+        stamp(a,Math.atan2(b.y-a.y,b.x-a.x)-PI/2,()=>{
+            box(-7,-5,14,len+9,6,shade)
+            g.save()
+            g.scale(upper?1:.89,Math.max(.46,len/25))
+            path('M-8 -2Q-4 -8 5 -6L9 0L8 9L9 13L7 16L8 21Q9 30 1 31L-6 28L-8 21L-7 18L-9 15L-8 10Z',teal)
+            path('M4 -5L9 1L7 10L8 14L4 16L7 17L6 26L0 29L3 19L1 13L4 9Z',shade,null)
+            mark('M-6 2L-7 10M-6 17L-5 21',edge,1.3)
+            mark('M-6 14L0 16L-2 17M2 24L6 21',shade,1.2)
+            if(upper){
+                path('M-9 2Q-8 -11 3 -9Q11 -9 10 2L8 6L-8 6Z',ochre,ink,1.2)
+                path('M-9 8L8 8L8 14L-9 13Z',tape,shade,.9)
+                mark('M-6 -3L-2 -6L3 -6',amber,2)
+            }else box(-7,20,14,7,2,slate)
+            g.restore()
+        })
+    }
+    function glove(){
+        path('M-5 5L-6 -3L-4 -7L4 -7L6 -4L6 4L3 7L-3 7Z',slate,ink,1.3)
+        path('M-4 5L-7 2L-7 -1Q-6 -4 -4 -1L-1 2Z',black,ink,.9)
+        mark('M-4 -2L-4 -5M-1 -2L-1 -6M2 -2L2 -5',steel,1)
+        mark('M-3 2L3 2',black,1.4)
+    }
+    function light(on){
+        box(-3.9,-9,7.8,16,2,black)
+        box(-5.8,-13,11.6,7,1.4,slate)
+        box(-6,-14,12,3,1,on?'#fff2c3':steel)
+        mark('M-3 -9H3M-2 -4V3',steel)
+    }
+    function handgun(slide){
+        box(-5,-17,10,23,2,black)
+        box(-3.9,-23+slide,7.8,25,1,steel)
+        box(-3.4,-7+slide,6.8,7,.6,slate)
+        box(-2,-25,4,3,.5,black)
+        mark('M-2 -20L-2 -10',bone,1)
+        mark('M-2 -5H2M-2 -3H2',steel,.8)
+        box(-1,-22,2,2,0,tape,null)
+    }
+    function longGun(rack){
+        path('M-4 19L-2 3L-4 -4L4 -4L3 7L5 17L4 22L-4 22Z','#805338')
+        box(-5,20,10,4,1,black)
+        box(-3.4,-64,6.8,49,1,slate)
+        box(-3.9,-65,7.8,5,1,black)
+        box(-5,-22,10,26,1.6,slate)
+        box(1,-18,3,10,.5,black,null)
+        box(-6.4,-rack-8,12.8,17,2,'#95603e')
+        for(let i=-6;i<=6;i+=3) box(-5.7,-rack+i,11.4,1.1,.4,'#462e27',null)
+        box(-2.4,-58,4.8,37,1,'#434f54',ink,.8)
+        mark('M-1 -56L-1 -24M-3 -19V-5',steel,1)
+        box(-1,-61,2,3,.5,amber,null)
+    }
+    function paint(r,rig=false){
+        for(const {s,pos,rot,lift} of r.feet){
+            leg(v(s*10,0),pos)
+            stamp(pos,rot+s*(.12+2.31*r.fall),boot,1,1-.16*lift)
+        }
+        if(r.fall>.01) stamp(v(0,0),0,()=>box(-16,-42,32,50,9,teal),1,r.fall)
+        stamp(r.core,r.yaw,coat,1+r.breath,1)
+        const parked=r.longOut<.15
+        if(parked) stamp(r.gun,r.ga,()=>longGun(r.rack),1,.37+.63*r.longOut)
+        for(const arm of r.arms){
+            sleeve(arm.shoulder,arm.elbow,true)
+            sleeve(arm.elbow,arm.hand,false)
+        }
+        stamp(r.pistol,r.pa,()=>handgun(6*r.recoil),1,.45+.55*r.pistolOut)
+        if(!parked) stamp(r.gun,r.ga,()=>longGun(r.rack),1,.37+.63*r.longOut)
+        stamp(r.lamp,r.yaw,()=>light(r.lit))
+        for(const arm of r.arms) stamp(arm.hand,r.yaw,glove,-arm.s,1)
+        if(r.pistolOut>.5) stamp(r.pistol,r.pa,()=>handgun(6*r.recoil),1,.45+.55*r.pistolOut)
+        if(r.longOut>.78) stamp(r.gun,r.ga,()=>{
+            box(-2.6,-43,5.2,38,.6,slate)
+            mark('M-1.1 -42V-6',steel,.94)
+        })
+        if(r.mag>.01) stamp(r.arms[0].hand,r.pa-.3,()=>{
+            box(-2,-11,6,13,1,steel)
+            box(-3,-12,8,3,.5,black)
+            mark('M1 -7V-3',slate)
+        })
+        if(r.shell) stamp(r.arms[0].hand,r.ga+.19,()=>{
+            box(2,-10,5,10,1,'#db4d31',ink,.8)
+            box(2,-2,5,3,.4,amber,null)
+        })
+        stamp(r.head,r.yaw+r.look,hood)
+        if(r.cardHeld) stamp(r.arms[0].hand,r.yaw,card)
+        if(rig){
+            for(const arm of r.arms){
+                g.beginPath()
+                for(const p of [arm.shoulder,arm.elbow,arm.hand]){
+                    g.lineTo(p.x,p.y)
+                }
+                g.lineWidth=.9
+                g.strokeStyle='#83ffeb'
+                g.stroke()
+            }
+            for(const {pos} of r.feet) box(pos.x-2,pos.y-2,4,4,2,'#fbea90')
+        }
+    }
+    function card(){
+        box(-6,-5,12,8,1,'#76af97')
+        box(-5,-4,4,5,.5,tape,null)
+        mark('M1 -3H4M1 -1H4',ink)
+    }
+    return {paint,card,stamp,box}
 }
-const actor=group(scene), torso=group(actor), head=group(torso,0,.655,-.004)
-head.scale.setScalar(.86)
-tailor(torso,cloth,[[-.095,.193,.133],[.06,.202,.146],[.19,.177,.133],[.25,.214,.157,.01],[.44,.246,.165,.025],[.55,.216,.145,.034]],14,.05)
-tailor(torso,gold,[[.394,.256,.186,.018],[.474,.279,.173,.027],[.558,.245,.156,.026],[.614,.148,.143,.03]],14,.045)
-tailor(torso,fold,[[.56,.15,.138,.04],[.6,.206,.18,.044],[.659,.158,.155,.04]],12,.08)
-box(torso,black,0,.282,.166,.015,.389,.019)
-tailor(torso,black,[[.015,.224,.16],[.11,.213,.161]])
-box(torso,steel,0,.064,.158,.099,.071,.019)
-box(torso,rubber,0,.065,.17,.073,.045,.009)
-for(const s of [-1,1]){
-    const pack=group(torso,s*.16,.067,.107)
-    pack.rotation.y=s*.76
-    box(pack,rubber,0,0,0,.128,.15,.071)
-    box(pack,black,0,.036,.04,.134,.064,.022)
-    box(pack,steel,.012,0,.054,.025,.033,.008)
-    const strap=group(torso,s*.154,.463,.15)
-    strap.rotation.z=s*-.17
-    box(strap,black,0,0,0,.052,.262,.033)
-    box(strap,steel,0,.013,.018,.061,.061,.017)
-    box(strap,rubber,0,.014,.03,.041,.032,.01)
-    box(torso,black,s*.139,.561,.018,.062,.055,.285)
-}
-box(torso,black,0,.332,-.163,.34,.329,.11)
-box(torso,0xa43d31,0,.309,-.235,.312,.206,.075)
-box(torso,stripe,0,.305,-.275,.098,.031,.008)
-box(torso,stripe,0,.305,-.275,.031,.098,.008)
-tube(torso,0x8b7853,0,.476,-.222,.067,.35,'x')
-for(const s of [-1,1]){
-    box(torso,rubber,s*.114,.323,-.275,.034,.233,.014)
-    tube(torso,rubber,s*.114,.476,-.222,.07,.038,'x')
-    box(torso,steel,s*.114,.349,-.285,.042,.034,.01)
-}
-// Hood, goggles, respirator and the woven stripe over the crown.
-tailor(head,gold,[[-.068,.156,.132,-.02],[-.014,.194,.167,-.038],[.026,.174,.159,-.039],[.163,.188,.208,-.018],[.241,.148,.164,-.029],[.285,.081,.092,-.03],[.295,.035,.048,-.032]],14,.047)
-oval(head,black,0,.088,.1,.152,.165,.115)
-oval(head,0x173944,0,.119,.176,.147,.086,.064)
-for(const s of [-1,1]){
-    const glass=group(head,.063*s,.125,.218)
-    glass.rotation.y=s*.34
-    box(glass,0x31606a,0,0,0,.117,.067,.022)
-    box(glass,0x78a6a4,-.012,.022,.013,.078,.009,.004)
-}
-oval(head,steel,0,.025,.194,.101,.075,.076)
-oval(head,iron,0,.015,.23,.051,.052,.043)
-for(const s of [-1,1]){
-    const filter=group(head,s*.093,.018,.193)
-    filter.rotation.y=s*.75
-    tube(filter,rubber,0,0,0,.052,.055)
-    tube(filter,steel,0,0,.031,.042,.012)
-    tube(filter,iron,0,0,.039,.027,.008)
-}
-function band(p,c,a,b,w,d){
-    const bar=box(p,c,0,0,0,w,a.distanceTo(b)+.004,d)
-    bar.position.copy(lerp(a,b,.5))
-    bar.quaternion.setFromUnitVectors(up,b.clone().sub(a).normalize())
-}
-const seam=[[.191,.209],[.251,.144],[.293,.059],[.3,-.081],[.249,-.198],[.162,-.237],[.078,-.215]]
-for(let i=1;i<seam.length;i++) band(head,stripe,v(0,...seam[i-1]),v(0,...seam[i]),.047,.014)
-function limbs(s){
-    const thigh=group(actor),shin=group(actor),boot=group(actor)
-    const sleeve=group(actor),forearm=group(actor),hand=group(actor)
-    // Local +Y follows the bone. Normalized lengths are set by bind().
-    tailor(thigh,cloth,[[-.1,.092,.112],[.14,.117,.126],[.47,.108,.117],[.78,.089,.094],[.86,.109,.097],[1.07,.083,.083]],12,.055)
-    tailor(shin,cloth,[[-.1,.08,.082],[.02,.098,.103],[.11,.087,.09],[.26,.098,.099],[.69,.084,.082],[.8,.095,.093],[.89,.09,.09],[.97,.069,.073]],12,.062)
-    tailor(shin,stripe,[[.52,.094,.094],[.66,.092,.092]])
-    oval(shin,dark,0,0,0,.091,.179,.086)
-    tailor(thigh,dark,[[.36,.118,.128],[.462,.117,.126]])
-    if(s===-1) box(thigh,rubber,-.114,.399,0,.062,.34,.143)
-    box(boot,black,0,-.084,.043,.164,.05,.297)
-    oval(boot,rubber,0,-.049,.054,.088,.061,.155)
-    tube(boot,black,0,.014,-.013,.082,.141,'y')
-    for(let j=0;j<3;j++) box(boot,steel,0,.034-j*.021,.062+j*.018,.087,.01,.013)
-    tailor(sleeve,cloth,[[-.17,.073,.073],[.11,.102,.11],[.56,.096,.091],[.82,.081,.089],[.93,.094,.091],[1.1,.072,.078]],12,.054)
-    tailor(sleeve,gold,[[-.234,.044,.049],[-.145,.09,.087],[.025,.112,.122],[.302,.113,.114]],12,.035)
-    tailor(sleeve,stripe,[[.449,.106,.103],[.655,.1,.1]])
-    tailor(forearm,cloth,[[-.15,.073,.078],[0,.09,.087],[.27,.091,.089],[.57,.081,.08],[.63,.092,.085],[.8,.07,.073],[.865,.073,.07]],12,.069)
-    tailor(forearm,rubber,[[.756,.074,.077],[.966,.065,.065]])
-    oval(hand,rubber,0,0,0,.061,.067,.076)
-    for(let j=0;j<4;j++) oval(hand,black,-s*.029,.039-j*.027,.033,.043,.017,.052,8)
-    oval(hand,iron,-s*.049,.04,-.007,.025,.032,.054)
-    return {s,thigh,shin,boot,sleeve,forearm,hand}
-}
-const body=[limbs(-1),limbs(1)]
-const pistol=group(actor), slide=group(pistol), magazine=group(actor)
-box(pistol,rubber,0,-.004,0,.058,.146,.074)
-box(pistol,black,0,.053,.061,.062,.04,.19)
-box(slide,iron,0,.093,.081,.081,.061,.285)
-box(slide,steel,0,.116,.086,.082,.019,.252)
-box(slide,black,0,.13,.194,.015,.018,.018)
-tube(slide,black,0,.094,.225,.021,.009)
-box(magazine,iron,0,0,0,.049,.135,.059)
-box(magazine,black,0,-.065,0,.062,.018,.073)
-const shotgun=group(actor),pump=group(shotgun),shell=group(actor)
-box(shotgun,leather,0,.037,-.154,.078,.104,.264)
-box(shotgun,black,0,.031,-.292,.088,.133,.028)
-box(shotgun,iron,0,.072,.099,.084,.084,.235)
-box(shotgun,leather,0,-.001,0,.064,.12,.071)
-box(shotgun,black,-.042,.076,.113,.005,.041,.099)
-tube(shotgun,iron,0,.091,.423,.031,.49)
-tube(shotgun,black,0,.091,.669,.021,.006)
-tube(shotgun,black,0,.033,.412,.024,.444)
-tube(shotgun,black,0,.091,.597,.036,.038)
-tube(pump,0x986543,0,.038,0,.063,.19)
-for(let i=-3;i<=3;i++) tube(pump,0x51382c,0,.038,i*.023,.065,.008)
-tube(shell,0xe24628,0,0,0,.024,.097)
-tube(shell,0xe8a74a,0,0,-.045,.026,.021)
-const lamp=group(actor)
-tube(lamp,black,0,0,0,.041,.164)
-tube(lamp,steel,0,0,.074,.058,.067)
-tube(lamp,rubber,0,0,.108,.06,.018)
-const lens=tube(lamp,stripe,0,0,.119,.048,.007)
-lens.material=new T.MeshBasicMaterial({color:0xffedbb})
-const dock=box(torso,black,.073,.435,.21,.113,.119,.086)
-const spark=group(actor)
-for(let i=0;i<7;i++){
-    const ray=oval(spark,0xffcc67,.037*sin(i*5),.034*cos(i*5),.079,.025,.024,.071+.052*cos(i*4))
-    ray.rotation.x=-.46*cos(i*5)
-    ray.rotation.y=.46*sin(i*5)
-    ray.material=new T.MeshBasicMaterial({color:i%2?0xffaf46:0xfff7c6})
-}
-const flash=new T.PointLight(0xffb85c,0,2.6)
-spark.add(flash)
-// The overhead light pattern lives on the floor and uses the lamp transform.
-const pickup=group(actor)
-box(pickup,0x669c86,0,0,0,.126,.014,.082)
-box(pickup,stripe,.031,.008,0,.029,.004,.077)
-const panel=group(actor)
-box(panel,rubber,0,-.62,0,.099,1.19,.08)
-box(panel,iron,0,0,0,.18,.215,.087)
-const button=box(panel,gold,0,.091,-.053,.103,.044,.084)

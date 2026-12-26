@@ -1,121 +1,97 @@
-"use strict";
+"use strict"
 const $=id=>document.getElementById(id)
-const cvs=$('stage'), ctx=cvs.getContext('2d')
-const sky=new T.HemisphereLight(0xd7efff,0xa49184,1.52)
-const key=new T.DirectionalLight(0xffe2b7,2.13)
-key.position.set(-3,6,3)
-key.castShadow=true
-Object.assign(key.shadow.camera,{left:-2,right:2,top:2,bottom:-2,near:.2,far:12})
-key.shadow.camera.updateProjectionMatrix()
-key.shadow.mapSize.set(1024,1024)
-key.shadow.normalBias=.006
-key.shadow.bias=-.00034
-const rim=new T.DirectionalLight(0x87e3ff,2.42)
-rim.position.set(3,3,-5)
-scene.add(sky,rim,key)
-const tiles=new T.TextureLoader().load(tileSource)
-tiles.wrapS=tiles.wrapT=T.RepeatWrapping
-const uniforms={
-    tiles:{value:tiles}, scroll:{value:new T.Vector2()}, lightAt:{value:new T.Vector2()},
-    direction:{value:new T.Vector2()}, enabled:{value:0}, mapMode:{value:0}
+const cvs=$('stage'),ctx=cvs.getContext('2d')
+const tiles=new Image()
+tiles.src=tileSource
+let surface
+const art=brush(ctx)
+function ground(g,r,scale,angle,target){
+    if(!tiles.naturalWidth) return
+    const shift=rotate(add(r.world,strideBase),angle)
+    if(!surface) surface=g.createPattern(tiles,'repeat')
+    function texture(alpha){
+        g.save()
+        g.globalAlpha=alpha
+        g.translate(-shift.x%1600-70,-shift.y%1600-85)
+        g.scale(1600/tiles.width,1600/tiles.height)
+        g.fillStyle=surface
+        g.fillRect(-3400,-3400,6800,6800)
+        g.restore()
+    }
+    g.save()
+    g.translate(target.x,target.y)
+    g.scale(scale,scale)
+    texture($('scale').checked?.038:.24)
+    g.rotate(angle)
+    if(r.lit){
+        g.save()
+        g.translate(r.light.x,r.light.y)
+        g.rotate(r.yaw)
+        g.beginPath()
+        g.moveTo(0,0)
+        g.arc(0,0,420,-PI/2-.7,-PI/2+.7)
+        g.closePath()
+        g.clip()
+        const beam=g.createRadialGradient(0,0,4,0,0,420)
+        beam.addColorStop(0,'#e6eeeeb0')
+        beam.addColorStop(.5,'#bbc9c981')
+        beam.addColorStop(1,'#c7dbe000')
+        g.globalCompositeOperation='screen'
+        g.fillStyle=beam
+        g.fillRect(-420,-420,840,840)
+        g.restore()
+    }
+    const shadow=g.createRadialGradient(0,0,18,0,0,62)
+    shadow.addColorStop(0,'#000b')
+    shadow.addColorStop(1,'#0000')
+    g.fillStyle=shadow
+    g.fillRect(-65,-65,130,130)
+    g.restore()
 }
-const floor=new T.Mesh(new T.PlaneGeometry(23,23),new T.ShaderMaterial({
-    uniforms,
-    vertexShader:`varying vec2 ground;
-        void main(){
-            ground=position.xy;
-            gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
-        }`,
-    fragmentShader:`varying vec2 ground;
-        uniform sampler2D tiles;
-        uniform vec2 scroll,lightAt,direction;
-        uniform float enabled,mapMode;
-        void main(){
-            vec2 p=ground-lightAt;
-            float r=length(p);
-            float a=dot(p,direction)/max(.001,r);
-            float cone=smoothstep(.766044,.913545,a);
-            float spill=1.-smoothstep(.05,.65,r);
-            float strength=(1.-smoothstep(.35,4.2,r))*cone;
-            vec3 surface=texture2D(tiles,vec2(.043,.064)+(ground+scroll)/16.).rgb;
-            float ambient=mix(.266,.029,mapMode);
-            vec3 base=vec3(.78,.94,1.)*ambient;
-            vec3 light=vec3(.95,1.,1.03)*(.78*strength+.15*spill)*enabled;
-            gl_FragColor=vec4(surface*(base+light),1.);
-        }`
-}))
-floor.rotation.x=-PI/2
-scene.add(floor)
-function contact(size,opacity){
-    const m=new T.Mesh(new T.PlaneGeometry(size,size),new T.ShaderMaterial({
-        transparent:true,depthWrite:false,uniforms:{strength:{value:opacity}},
-        vertexShader:'varying vec2 p;void main(){p=uv-.5;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-        fragmentShader:'varying vec2 p;uniform float strength;void main(){gl_FragColor=vec4(.001,.006,.012,strength*pow(max(0.,1.-length(p)*2.),2.));}'
-    }))
-    m.rotation.x=-PI/2
-    m.position.y=.001
-    scene.add(m)
-    return m
+function sprite(g,r,x,y,scale,angle=0,rig=false){
+    g.save()
+    g.translate(x,y)
+    g.scale(scale,scale)
+    g.rotate(angle)
+    brush(g).paint(r,rig)
+    g.restore()
 }
-const shade=contact(1.7,.95), footShadows=[contact(.56,.98),contact(.56,.98)]
 function draw(id,e,t,d=0,bearing=0,angle=90,w=1000,h=700,title=true){
     const state=pose(id,e,t,d,bearing)
-
-    for(const [i,m] of footShadows.entries()){
-        const {pos,lift}=state.feet[i]
-        m.position.set(pos.x,.002,pos.z+.046)
-        m.material.uniforms.strength.value=(1-lift)*.98
-        m.visible=actor.rotation.x>-.45
-    }
-    const a=angle*PI/180
-    let height=2.52
-    if(id==='death') height=2.98
-    if($('scale').checked) height=9.2
-    const target=v(0,.878,0)
-    camera.position.copy(add(target,v(0,9,0)))
-    camera.up.set(sin(a),0,cos(a))
-    floor.rotation.order='YXZ'
-    floor.rotation.y=a
-    const shift=turn(add(strideBase,state.world),-a)
-    uniforms.scroll.value.set(shift.x,-shift.z)
-    lamp.updateWorldMatrix(true,false)
-    const origin=turn(lamp.localToWorld(v(0,0,.12)),-a)
-    const dir=turn(lamp.getWorldDirection(v()),-a)
-    uniforms.lightAt.value.set(origin.x,-origin.z)
-    uniforms.direction.value.set(dir.x,-dir.z).normalize()
-    uniforms.enabled.value=state.lit*(1-ease(.39,.83,dir.y))
-    uniforms.mapMode.value=+$('scale').checked
-    camera.lookAt(target)
-    Object.assign(camera,{top:height/2,bottom:-height/2,right:w/h*height/2,left:-w/h*height/2})
-    camera.updateProjectionMatrix()
-    if(cvs.width!==w||cvs.height!==h||renderer.domElement.width!==w){
+    if(cvs.width!==w||cvs.height!==h){
         cvs.width=w
         cvs.height=h
-        renderer.setSize(w,h,false)
     }
-    const pain=state.hit*.5+state.fall*.7
-    key.color.setHex(0xffe2b7).lerp(new T.Color(0xff2828),pain)
-    rim.intensity=2.42*(1-pain)
-    sky.intensity=1.52*(1-pain)
-    renderer.render(scene,camera)
-    ctx.drawImage(renderer.domElement,0,0)
-    const darken=ctx.createRadialGradient(w*.5,h*.48,h*.18,w*.5,h*.48,h*.91)
+    const a=angle*PI/180
+    const scale=h/($('scale').checked?920:245)
+    const center=v(w/2,h/2)
+    ctx.fillStyle='#061015'
+    ctx.fillRect(0,0,w,h)
+    ground(ctx,state,scale,a,center)
+    ctx.save()
+    ctx.translate(center.x,center.y)
+    ctx.scale(scale,scale)
+    ctx.rotate(a)
+    if(id==='take'&&t<.84) art.stamp(state.cardPos,0,art.card)
+    if(id==='use') art.stamp(state.panelPos,bearing,()=>{
+        art.box(-11,-15,22,23,2,slate)
+        art.box(-6,-8,12,12,1,t>.56?'#75d7b0':amber)
+    })
+    if(state.flash){
+        art.stamp(state.muzzle,state.shot?state.ga:state.pa,()=>{
+            ctx.fillStyle='#ffe6a6'
+            ctx.fill(new Path2D('M-2 1L-11 -10L-4 -7L1 -23L5 -9L13 -14L3 1Z'))
+            ctx.fillStyle='#fffcde'
+            ctx.fill(new Path2D('M-2 0L0 -13L4 0Z'))
+        })
+    }
+    art.paint(state,$('rig').checked)
+    ctx.restore()
+    const darken=ctx.createRadialGradient(w*.5,h*.48,h*.19,w*.5,h*.48,h*.91)
     darken.addColorStop(0,'#04101500')
-    darken.addColorStop(1,'#030b11ec')
+    darken.addColorStop(1,state.hit>.4?'#9e241dcc':'#030b11ec')
     ctx.fillStyle=darken
     ctx.fillRect(0,0,w,h)
-    if($('rig').checked){
-        ctx.strokeStyle='#9aefea'
-        ctx.lineWidth=2
-        for(const b of body){
-            for(const bone of [b.thigh,b.shin,b.sleeve,b.forearm]){
-                const pts=[v(),v(0,1)].map(p=>bone.localToWorld(p).project(camera))
-                ctx.beginPath()
-                for(const p of pts) ctx.lineTo((1+p.x)*w/2,(1-p.y)*h/2)
-                ctx.stroke()
-            }
-        }
-    }
     if(title){
         ctx.save()
         ctx.scale(h/700,h/700)
@@ -189,7 +165,7 @@ for(const [i,name] of equipment.entries()) $('gear').add(new Option(name,i))
 function select(k,gear,fromGear=false){
     if(fromGear&&actions[k][2]&&!actions[k][2].includes(gear)) k='idle'
     id=k
-    strideBase.set(0,0,0)
+    strideBase=v()
     const choices=actions[k][2]
     e=choices&&!choices.includes(gear)?choices[0]:gear
     $('gear').value=e
@@ -274,7 +250,11 @@ function update(now){
         if(t>=duration(id,e)){
             if($('loop').checked){
                 const period=duration(id,e)
-                if(actions[id][3]) strideBase.addScaledVector(gait('walk',period,d).world,id==='idle'?0:Math.floor(t/period))
+                if(actions[id][3]&&id!=='idle'){
+                    const stride=gait('walk',period,d).world
+                    const loops=Math.floor(t/period)
+                    strideBase=add(strideBase,v(loops*stride.x,loops*stride.y))
+                }
                 t%=period
             }
             else seek(duration(id,e))
@@ -286,4 +266,15 @@ function update(now){
 if(!location.search.includes('export')){
     select('demo',1)
     requestAnimationFrame(update)
+}
+
+$('png').onclick=()=>{
+    const png=document.createElement('canvas')
+    png.width=png.height=512
+    const [bearing,angle]=shotView()
+    sprite(png.getContext('2d'),pose(id,e,t,d,bearing),256,256,2,angle*PI/180)
+    const a=document.createElement('a')
+    a.download=[id,e,d,Math.round(t*1000)].join('-')+'.png'
+    a.href=png.toDataURL()
+    a.click()
 }

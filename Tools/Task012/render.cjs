@@ -8,7 +8,7 @@ const val=path.resolve(__dirname,'../../Docs/Validation/PlayerIsometricTask012')
 const url=pathToFileURL(path.join(dir,'index.html')).href
 const mode=process.argv[2]||'check'
 async function run(){
-    const browser=await chromium.launch({channel:'chrome',args:['--enable-unsafe-swiftshader']})
+    const browser=await chromium.launch({channel:'chrome'})
     try{
         const errors=[]
         const page=await browser.newPage({viewport:{width:1350,height:940}})
@@ -16,7 +16,34 @@ async function run(){
         page.on('console',m=>{if(m.type()==='error') console.error(m.text())})
         await page.goto(url+(mode==='ui'?'':'?export'))
         const save=(file,data)=>fs.writeFileSync(file,Buffer.from(data.split(',')[1],'base64'))
-        await page.waitForFunction(()=>tiles.image?.width>0)
+        await page.waitForFunction(()=>tiles.naturalWidth>0)
+        if(mode==='atlas') return await require('./atlas.cjs')(page,dir,val,save)
+        if(mode==='sprites'){
+            await page.goto(new URL('Sprites2D/index.html',url).href)
+            await page.waitForFunction(()=>img.naturalWidth>0)
+            await page.selectOption('#clip','walk')
+            await page.selectOption('#gear','5')
+            await page.selectOption('#dir','3')
+            await page.waitForFunction(()=>img.naturalWidth>0&&playing&&clip.direction===3)
+            await page.click('#next')
+            await page.check('#light')
+            await page.screenshot({path:path.join(val,'Sprites.png')})
+            const count=await page.evaluate(async()=>{
+                const names=new Set(library.clips.map(c=>c.name))
+                for(const name of names){
+                    const image=new Image()
+                    image.src=name
+                    await image.decode()
+                    for(const c of library.clips.filter(c=>c.name===name)){
+                        if(image.width!==3072||image.height/192*16<c.first+c.count) throw Error(name)
+                    }
+                }
+                return names.size
+            })
+            if(errors.length) throw Error(errors.join())
+            console.log(count,'sheets decoded')
+            return
+        }
         if(mode==='plate'){
             save(path.join(dir,'Overhead.jpg'),await page.evaluate(()=>{
                 const board=document.createElement('canvas')
@@ -30,7 +57,7 @@ async function run(){
                 g.fillText('Ночной обход',30,55)
                 g.fillStyle='#e5b056'
                 g.font='bold 19px Arial'
-                g.fillText('EMERGENCY SHIFT     /     012                                     ВИД СВЕРХУ     ·     90°',748,52)
+                g.fillText('EMERGENCY SHIFT     /     012                                     2D     ·     ВИД СВЕРХУ',748,52)
                 const views=[
                     ['walk',0,.12,0,'Шаг без оружия'],['idle',1,.46,90,'Ручной фонарь'],['fire',3,.37,90,'Пистолет и фонарь'],
                     ['fire',5,.055,90,'Выстрел'],['rack',5,.5,90,'Цевьё назад'],['reload',3,.44,45,'Смена магазина']
@@ -72,8 +99,8 @@ async function run(){
             await page.check('#scale')
             await page.click('#dirs button:last-child')
             await page.click('#play')
-            const info=await page.evaluate(()=>[id,e,d,!!$('rig').checked,!!$('scale').checked,camera.getWorldDirection(v()).y])
-            if(info.join()!=='walk,5,3,true,true,-1') throw Error(info.join())
+            const info=await page.evaluate(()=>[id,e,d,!!$('rig').checked,!!$('scale').checked,ctx.constructor.name])
+            if(info.join()!=='walk,5,3,true,true,CanvasRenderingContext2D') throw Error(info.join())
             await page.click('#demo')
             if(errors.length) throw Error(errors.join())
             console.log('UI passed',file.suggestedFilename(),info)
@@ -90,7 +117,7 @@ async function run(){
                     const r=draw(k,i,u,d,0,a,486,360,false)
                     g.drawImage(cvs,j%3*486,Math.floor(j/3)*360)
                     g.fillStyle='white'
-                    g.fillText(k+' '+u+'  '+r.longest.toFixed(2),j%3*486+8,Math.floor(j/3)*360+17)
+                    g.fillText(k+' '+u+'  '+r.label,j%3*486+8,Math.floor(j/3)*360+17)
                 })
                 return o.toDataURL()
             },views))
@@ -130,7 +157,7 @@ async function run(){
                     do{
                         u=Math.min(length,(performance.now()-start)/1000)
                         draw(k,gear,u,0,0,90,760,532)
-                        if(renderer.getContext().isContextLost()) throw Error(k)
+                        if(ctx.isContextLost()) throw Error(k)
                         frames++
                         await new Promise(requestAnimationFrame)
                     }while(u<length)

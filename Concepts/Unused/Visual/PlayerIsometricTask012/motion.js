@@ -33,26 +33,12 @@ function duration(id,e){
     if(id==='swap'&&e<2) return .9
     return actions[id][1]
 }
-function bind(node,a,b){
-    const delta=b.clone().sub(a)
-    node.position.copy(a)
-    node.scale.y=delta.length()
-    node.quaternion.setFromUnitVectors(up,delta.normalize())
-}
-// Two-link IK. The bend guide is projected onto the plane normal to the reach.
-function joint(a,b,guide,length){
-    const axis=b.clone().sub(a)
-    const half=axis.length()/2
-    axis.normalize()
-    const bend=offset(guide,axis,-guide.dot(axis)).normalize()
-    return offset(lerp(a,b,.5),bend,Math.sqrt(Math.max(0,length**2-half**2)))
-}
 function gait(phase,t,d){
-    const a=-PI*d/4, dir=v(sin(a),0,cos(a)), step=.49
+    const a=PI*d/4, dir=v(sin(a),-cos(a)), step=49
     let travel=0,weight=0,sway=0
     const feet=[]
-    for(const {s} of body){
-        const base=v(s*.146,0,-s*(.038+.102*Math.abs(dir.x)))
+    for(const s of [-1,1]){
+        const base=v(s*13,s*(3.8+10.2*Math.abs(dir.x)))
         let lift=0,f=0,rot=0
         if(phase==='walk'){
             const u=t/.3
@@ -83,11 +69,10 @@ function gait(phase,t,d){
             rot=PI*.5*ease(0,1,u)
             lift=sin(PI*u)**2
         }
-        const pos=turn(offset(base,dir,f),rot)
-        pos.y=.109+.121*lift
-        feet.push({pos,lift,rot})
+        const pos=rotate(add(base,v(f*dir.x,f*dir.y)),rot)
+        feet.push({s,pos,lift,rot})
     }
-    return {feet,world:dir.multiplyScalar(travel),sway,weight}
+    return {feet,world:v(dir.x*travel,dir.y*travel),sway,weight}
 }
 function pose(id,e,t,d=0,bearing=0){
     let phase=['start','stop','turn'].includes(id)?id:'idle'
@@ -178,120 +163,75 @@ function pose(id,e,t,d=0,bearing=0){
     const interact=id==='use'?pulse(.1,.5,.72,1.13,t):0
     reach=Math.max(down,interact)
     if(!['demo','swap','stow'].includes(id)) moveLamp=+(e>=2)
-    const walking=gait(phase,time,d)
-    const {feet,weight,sway,world}=walking
-    world.z+=worldOffset
-    const yaw=heading+.082*sway+.018*sin(clock)
-    const pitch=.097+.069*weight+.87*down-.29*hit
-    const bob=.032*sway*sway+.009*sin(clock)
-    const hip=v(.041*sway,.905+bob-.508*down-.093*hit-.141*sin(fall*PI),-.067*down-.072*hit)
-    torso.position.copy(hip)
-    torso.rotation.set(pitch,yaw,.095*hit-.027*sway,'YXZ')
-    head.rotation.set(-pitch*.52+.038*sin(clock)+.29*down,.064*sin(clock),-.08*hit)
-    const local=(x,y,z)=>add(hip,v(x,y,z).applyQuaternion(torso.quaternion))
-    const aim=(x,y,z)=>add(hip,turn(v(x,y,z),heading))
-    actor.rotation.x=-fall*PI/2
-    actor.position.set(0,.314*fall-.006*sin(PI*fall),.88*fall)
+    const {feet,sway,world,weight}=gait(phase,time,d)
+    world.y-=worldOffset*100
+    for(const f of feet){
+        f.pos=lerp(f.pos,v(f.s*22,55+8*f.s),fall)
+    }
+    const yaw=heading+.08*sway+.018*sin(clock)+.22*hit+.29*fall
+    const breath=.023*sin(clock)
+    const core=v(-3.7*sway,-3*weight-13*down+6*hit-37*fall+sin(clock)*1.2)
+    const at=(x,y)=>local(core,yaw,x,y)
+    const head=at(0,-4-5*down+3*hit-3*fall+breath*42)
+    const look=.06*sin(clock)-.14*hit
     const shot=longOut>.5
-    const recoil=pulse(0,.055,.075,shot?.39:.285,recoilTime)
-    const mag=pulse(0,.29,1.11,1.4,magTime)
+    const recoil=pulse(0,.048,.074,shot?.39:.285,recoilTime)
+    const mag=pulse(.2,.36,.98,1.17,magTime)
     const load=loadTime>=0?loadTime%.8:-1
     const cancel=(id==='interrupt'||id==='demo')&&loadTime>=.8&&loadTime<1.4&&t<12.6
     const insert=cancel?pulse(0,.22,.24,.6,load):pulse(0,.18,.57,.8,load)
-    const pumpStroke=pulse(.16,.468,.51,.85,pumpTime)
-    const brace=1-aiming+.5*hit+.72*reach+.51*fall
-    const gripP=aim(-.068-.165*reach,.484-.277*brace-.15*mag+.056*recoil,.614-.268*brace-.181*mag-.086*recoil)
-    const gripS=aim(-.121,.364-.127*brace-.065*insert,.282-.131*brace-.083*hit-.056*recoil)
-    const holster=lerp(local(-.208,-.047,0),feet[0].pos,.14)
-    const sling=local(.217,.364,-.229)
-    pistol.position.copy(lerp(holster,gripP,pistolOut))
-    pistol.position.y+=.211*sin(PI*pistolOut)
-    pistol.position.add(turn(v(-.127*sin(PI*pistolOut),0,0),yaw))
-    pistol.rotation.set(mix(1.49,.024+.65*brace-.33*recoil-.34*mag,pistolOut),yaw-.071*mag,-.53*mag,'YXZ')
-    slide.position.z=-.06*pulse(0,.04,.055,.142,recoilTime)*pistolOut
-    shotgun.position.copy(lerp(sling,gripS,longOut))
-    shotgun.position.add(turn(v(.308*sin(PI*longOut),.076*sin(PI*longOut),.163*sin(PI*longOut)),yaw))
-    shotgun.rotation.set(mix(1.48,.016+.56*brace-.223*recoil-.173*insert,longOut),yaw+.19*(1-longOut)-.19*insert,.1*(1-longOut)-.68*insert,'YXZ')
-    pump.position.z=.319-.139*pumpStroke
-    const gun=(node,x,y,z)=>add(node.position,v(x,y,z).applyQuaternion(node.quaternion))
-    const fore=gun(shotgun,.012,.004,pump.position.z)
-    const port=gun(shotgun,.068,-.019,.142)
-    const pocket=local(.202,.082,.176)
-
-    const extraction=pulse(.23,.41,.85,1.07,magTime)
-    magazine.position.copy(lerp(gun(pistol,0,-.022-.149*extraction,0),pocket,pulse(.414,.598,.674,.86,magTime)))
-    magazine.quaternion.copy(pistol.quaternion)
-    const reloadHand=add(magazine.position,turn(v(.031,-.06,.009),yaw))
-    const loadHand=lerp(pocket,port,ease(.218,.53,load))
-    if(cancel) loadHand.copy(pocket)
-    else loadHand.add(turn(v(.069,0,.16).multiplyScalar(pulse(.18,.34,.35,.55,load)),yaw))
-    const tip=ease(.407,.55,load)
-    shell.position.copy(add(loadHand,turn(v(-.054,.058,.077*(1-tip)),yaw)))
-    shell.quaternion.copy(shotgun.quaternion)
-    shell.visible=!cancel&&load>.17&&load<.55
-    const armed=Math.max(pistolOut,longOut)
-    const clip=local(.073,.441,.269)
-    const handheld=aim(.219,.314+.042*sin(clock)-.22*hit,.52-.14*hit)
+    const rack=33-14*pulse(.16,.468,.51,.85,pumpTime)
+    const brace=1-aiming+.45*hit+.8*reach+.58*fall
+    const pistol=lerp(at(19,10),at(8+19*brace,-56+26*brace+14*mag+9*recoil),pistolOut)
+    const gun=lerp(at(-16,13),at(12+8*brace,-29+10*brace+6*recoil+33*fall),longOut)
+    const pa=yaw+1.13*(1-pistolOut)+.54*mag+.78*brace*pistolOut
+    const ga=yaw-1.45*(1-longOut)+.38*insert+(.48*brace+.91*fall)*longOut
+    const arc=sin(PI*longOut)
+    gun.x-=33*arc*cos(yaw)
+    gun.y-=33*arc*sin(yaw)
+    const fore=local(gun,ga,-2,-rack)
+    const pocket=at(-30,0)
+    const port=local(gun,ga,-7,-14)
     const docked=Math.max(moveLamp,reach)
-    lamp.position.copy(lerp(local(.231,.03,-.063),lerp(handheld,clip,docked),lampOut))
-    lamp.position.y+=.083*sin(PI*lampOut)
-    lamp.rotation.set(mix(1.55,.25-.224*armed+.065*sin(clock)*(1-armed),lampOut),yaw,0,'YXZ')
-    lens.material.color.setHex(lit?0xfff5cf:0x677979)
-    const weapon=shot?shotgun:pistol
-    spark.position.copy(gun(weapon,0,.094,shot?.672:.229))
-    spark.quaternion.copy(weapon.quaternion)
-    spark.visible=recoilTime>=0&&recoilTime<.084
-    spark.scale.setScalar(shot?1.36:.87)
-    flash.intensity=spark.visible?2.3:0
-    const card=turn(v(.213,.075,.477),heading)
-    const control=turn(v(.258,1.24,.655),heading)
-    pickup.visible=id==='take'&&t<1.616
-    panel.visible=id==='use'
-    panel.position.copy(control)
-    panel.rotation.y=heading
-    button.material=paints.get(t>.56?stripe:gold)
-    let longest=0
-    for(const [i,b] of body.entries()){
-        const {s}=b,{pos,lift,rot}=feet[i]
-        pos.z+=fall*(-.207-pos.z)
-        pos.x+=fall*s*.123
-        const top=add(hip,turn(v(.116*s,0,0),rot))
-        const knee=joint(top,pos,turn(v(.127*s,0,1),rot),.441)
-        bind(b.thigh,top,knee)
-        bind(b.shin,knee,pos)
-        b.boot.position.copy(pos)
-        b.boot.rotation.set(.29*lift,rot+s*.113+.55*fall*s,0,'YXZ')
-        const shoulder=local(s*.232,.503,0)
-        let hand=aim(s*.335,-.046+.055*weight,.109+s*.209*sway)
-        if(s<0){
-            hand=lerp(hand,pistol.position,ease(0,.14,pistolOut))
-            hand=lerp(hand,shotgun.position,ease(.47,.72,longOut))
+    const lamp=lerp(at(-15,9),lerp(at(-24,-49+4*sin(clock)),at(-12,-28),docked),lampOut)
+    const light=local(lamp,yaw,0,-14)
+    const muzzle=shot?local(gun,ga,0,-65):local(pistol,pa,0,-25)
+    const cardPos=rotate(v(-27,-60),heading)
+    const panelPos=rotate(v(-29,-67),heading)
+    const cardHeld=id==='take'&&t>=.84&&t<1.6
+    const arms=[]
+    for(const s of [-1,1]){
+        const shoulder=at(s*24,0)
+        let hand=at(s*(37+12*fall),-17+s*20*sway+31*fall)
+        if(s===1){
+            hand=lerp(hand,pistol,ease(0,.18,pistolOut))
+            hand=lerp(hand,gun,ease(.44,.8,longOut))
         }else{
-            const holdLight=lampOut*(1-ease(.28,1,docked))
-            hand=lerp(hand,lamp.position,holdLight)
-            hand=lerp(hand,gun(pistol,.067,-.026,.029),ease(.64,1,pistolOut))
-            hand=lerp(hand,lerp(shotgun.position,fore,ease(.39,.89,longOut)),ease(.008,.229,longOut))
+            hand=lerp(hand,lamp,lampOut*(1-ease(.42,1,docked)))
+            hand=lerp(hand,local(pistol,pa,-8,1),ease(.55,1,pistolOut))
+            hand=lerp(hand,lerp(gun,fore,ease(.4,.89,longOut)),ease(0,.25,longOut))
             if(id==='draw'||id==='tuck'){
                 const u=id==='draw'?t:.8-t
-                const hold=pulse(0,.16,.64,.8,u)
-                hand=lerp(hand,lamp.position,e>=2?hold:ease(0,.16,u))
+                hand=lerp(hand,lamp,e>=2?pulse(0,.16,.64,.8,u):ease(0,.16,u))
             }
-            if(toggle) hand=lerp(hand,lamp.position,pulse(0,.18,.3,.48,t))
-            hand=lerp(hand,reloadHand,pulse(.05,.235,1.08,1.379,magTime))
-            hand=lerp(hand,loadHand,insert)
-            hand=lerp(hand,add(card,v(0,.012,0)),down**1.63)
-            if(id==='take'){
-                if(t>.96) hand=lerp(hand,pocket,pulse(.96,1.39,1.62,1.8,t))
-                pickup.position.copy(t<.84?add(card,v(0,-.064,0)):add(hand,v(0,-.076,0)))
-            }
-            hand=lerp(hand,add(control,turn(v(0,0,-.11),heading)),interact)
+            if(toggle) hand=lerp(hand,lamp,pulse(0,.18,.3,.48,t))
+            const magHand=lerp(local(pistol,pa,-6,8),pocket,pulse(.32,.6,.76,1.06,magTime))
+            hand=lerp(hand,magHand,pulse(.05,.25,1.05,1.34,magTime))
+            let shellHand=lerp(pocket,port,ease(.18,.55,load))
+            if(cancel) shellHand=pocket
+            else shellHand=local(shellHand,yaw,-10*sin(PI*ease(.18,.55,load)),-13*sin(PI*ease(.18,.55,load)))
+            hand=lerp(hand,shellHand,insert)
+            hand=lerp(hand,cardPos,down)
+            if(id==='take'&&t>.96) hand=lerp(hand,pocket,pulse(.96,1.42,1.59,1.8,t))
+            hand=lerp(hand,panelPos,interact)
         }
-        const elbow=joint(shoulder,hand,turn(v(1.34*s,-.44,-1),yaw),.343)
-        bind(b.sleeve,shoulder,elbow)
-        bind(b.forearm,elbow,hand)
-        b.hand.position.copy(hand)
-        b.hand.rotation.set(.11,yaw,0,'YXZ')
-        longest=Math.max(longest,shoulder.distanceTo(hand))
+        const bend=clamp(1-dist(hand,shoulder)/77)
+        const elbow=local(lerp(shoulder,hand,.48),yaw,s*(7+14*bend),6+9*bend)
+        arms.push({s,shoulder,elbow,hand})
     }
-    return {hit,fall,world,label,longest,feet,armed,lit,shot,pumpStroke,insert,mag,recoil,heading}
+    const shell=!cancel&&load>.17&&load<.55
+    const flash=recoilTime>=0&&recoilTime<.084
+    const armed=Math.max(pistolOut,longOut)
+    return {feet,world,label,yaw,breath,core,head,look,arms,hit,fall,pistol,gun,pa,ga,pistolOut,longOut,
+        lamp,light,lit,muzzle,flash,shot,recoil,mag,shell,fore,rack,insert,cardHeld,cardPos,panelPos,armed}
 }

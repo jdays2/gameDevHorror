@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="ru">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Ночной обход · Спрайты</title>
+<style>
+*{box-sizing:border-box}body{margin:3vh auto;padding:0 18px;max-width:1010px;background:#0b1519;color:#edf0e9;font:15px system-ui}
+header,nav,footer{display:flex;flex-wrap:wrap;align-items:center;gap:10px}header,footer{justify-content:space-between}
+main{margin-top:24px;display:grid;grid-template-columns:1fr 290px;gap:26px}h1{font-size:26px;font-weight:550;margin:.25em 0}
+b,a{color:#f3b860}b{font-size:13px;letter-spacing:.13em}canvas{width:100%;background:repeating-conic-gradient(#17282c 0 25%,#203135 0 50%) 0 / 30px 30px;border-radius:6px}
+aside{display:grid;align-content:start;gap:16px}label,footer{color:#a6bbbf;font-size:14px}select,button{color:#edf0e9;font:15px system-ui;background:#1b2b30;border:1px solid #40545a;border-radius:5px;padding:8px 12px;cursor:pointer}select{width:100%;margin-top:6px}nav{margin:14px 0}#time{flex:1;accent-color:#f3b860}#play{background:#f3b860;color:#102024;min-width:85px}output{font:14px monospace}p{line-height:1.6}footer{padding:12px 0}section{min-width:0}
+@media(max-width:750px){main{grid-template-columns:1fr;gap:0}aside{gap:8px}}
+</style>
+<header><div><b>EMERGENCY SHIFT &nbsp;/&nbsp; 012</b><h1>Ночной обход · 2D</h1></div><a href="../index.html">Сцена со светом</a></header>
+<main>
+<section>
+<canvas width="576" height="576" id="frame"></canvas>
+<nav><button id="play">Пауза</button><button id="prev">‹</button><button id="next">›</button><input id="time" aria-label="Кадр" type="range" min="0" value="0"><output id="count"></output></nav>
+</section>
+<aside>
+<label>Действие<select id="clip"></select></label>
+<label>Снаряжение<select id="gear"></select></label>
+<label>Направление шага<select id="dir"></select></label>
+<label>Масштаб<select id="zoom"><option value="1">1× · 192 px</option><option value="2">2×</option><option value="3" selected>3×</option></select></label>
+<label><input type="checkbox" id="repeat" checked> Повтор</label>
+<label><input type="checkbox" id="light"> Светлый фон</label>
+<a id="source">Открыть атлас</a>
+<p>Здесь проигрываются готовые PNG. Клетки показывают прозрачные участки. Пол и свет в кадры не включены.</p>
+</aside>
+</main>
+<footer><span>192 × 192 · RGBA · 72 px / ед.</span><a href="clips.json">Координаты и тайминги</a></footer>
+<script src="library.js"></script>
+<script>
+const $=k=>document.getElementById(k)
+const g=$('frame').getContext('2d')
+const img=new Image()
+let clip,frame=0,playing=true,zero=0
+for(const [i,label] of Object.entries(library.actions)) $('clip').add(new Option(label,i))
+for(const [i,label] of ['↑ Вперёд','↗','→ Вправо','↘','↓ Назад','↙','← Влево','↖'].entries()) $('dir').add(new Option(label,i))
+function render(){
+    if(!clip||!img.complete||!img.naturalWidth) return
+    const index=clip.first+frame
+    const w=+$('zoom').value*192
+    g.clearRect(0,0,576,576)
+    g.imageSmoothingEnabled=false
+    g.drawImage(img,index%16*192,Math.floor(index/16)*192,192,192,(576-w)/2,(576-w)/2,w,w)
+    $('count').textContent=(frame+1)+' / '+clip.count
+    $('time').value=frame
+    $('play').textContent=playing?'Пауза':'Пуск'
+}
+function load(){
+    const list=library.clips.filter(c=>c.action===$('clip').value)
+    const old=+$('gear').value
+    $('gear').replaceChildren()
+    for(const i of new Set(list.map(c=>c.gear))) $('gear').add(new Option(library.equipment[i],i))
+    if(list.some(c=>c.gear===old)) $('gear').value=old
+    $('dir').disabled=!list.some(c=>c.direction)
+    clip=list.find(c=>c.gear===+$('gear').value && c.direction===($('dir').disabled?0:+$('dir').value))
+    $('time').max=clip.count-1
+    $('source').href=clip.name
+    $('source').textContent='Атлас · '+clip.name
+    img.onload=()=>{
+        frame=0
+        playing=true
+        zero=performance.now()
+        render()
+    }
+    playing=false
+    img.src=clip.name
+}
+function tick(now){
+    if(playing&&clip){
+        const i=Math.max(0,Math.floor((now-zero)*clip.count/(1000*clip.seconds)))
+        if(i>=clip.count&&!$('repeat').checked) seek(clip.count-1)
+        else if(i%clip.count!==frame){
+            frame=i%clip.count
+            render()
+        }
+    }
+    requestAnimationFrame(tick)
+}
+function seek(i){
+    playing=false
+    frame=Math.max(0,Math.min(clip.count-1,i))
+    render()
+}
+$('play').onclick=()=>{
+    if(!playing&&frame===clip.count-1) frame=0
+    playing=!playing
+    zero=performance.now()-frame*1000*clip.seconds/clip.count
+    render()
+}
+$('next').onclick=()=>seek(frame+1)
+$('prev').onclick=()=>seek(frame-1)
+$('time').oninput=()=>seek(+$('time').value)
+$('light').onchange=()=>$('frame').style.background=$('light').checked?'#e4e7df':''
+$('clip').onchange=$('gear').onchange=$('dir').onchange=load
+$('zoom').onchange=render
+load()
+requestAnimationFrame(tick)
+</script>
+</html>
