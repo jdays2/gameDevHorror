@@ -128,9 +128,6 @@
 ### Visual
 
 - [Процедурная кровь 01 — художественные пробы](Unused/Visual/ProceduralBlood01/README.md)
-- [Спящий: проверка постоянства анатомии и закрытия пасти](Unused/Visual/SleeperAnatomy02/README.md)
-- [Второй монстр: визуальная разведка 01 — история](Unused/Visual/SleeperExploration01/README.md)
-- [Спящий: подготовка спрайтов 01 — остановлено владельцем](Unused/Visual/SleeperSpriteRig01/README.md)
 
 ## Учёт источников
 

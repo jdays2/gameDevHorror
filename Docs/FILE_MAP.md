@@ -1289,18 +1289,6 @@
 - [WeaponSpreadLifetimeTests.cs](../Assets/EmergencyShift/Tests/PlayMode/WeaponSpreadLifetimeTests.cs)
 - [WorldAudioBusTests.cs](../Assets/EmergencyShift/Tests/PlayMode/WorldAudioBusTests.cs)
 
-## Concepts/Unused/Visual/SleeperSpriteRig01/AuthoringDrafts
-
-- [SleeperJawBakeSource.cs](../Concepts/Unused/Visual/SleeperSpriteRig01/AuthoringDrafts/SleeperJawBakeSource.cs)
-- [SleeperSpriteBaker.cs](../Concepts/Unused/Visual/SleeperSpriteRig01/AuthoringDrafts/SleeperSpriteBaker.cs)
-
-## Concepts/Unused/Visual/SleeperSpriteRig01/PausedAttempt
-
-- [draft-SleeperJawBakeSource.cs](../Concepts/Unused/Visual/SleeperSpriteRig01/PausedAttempt/draft-SleeperJawBakeSource.cs)
-- [draft-SleeperSpriteBaker.cs](../Concepts/Unused/Visual/SleeperSpriteRig01/PausedAttempt/draft-SleeperSpriteBaker.cs)
-- [SleeperJawBakeSource.cs](../Concepts/Unused/Visual/SleeperSpriteRig01/PausedAttempt/SleeperJawBakeSource.cs)
-- [SleeperSpriteBaker.cs](../Concepts/Unused/Visual/SleeperSpriteRig01/PausedAttempt/SleeperSpriteBaker.cs)
-
 ## Concepts/Unused/Visual/StalkerWholeFrames07
 
 - [CaptureOriginalFrames07.cs](../Concepts/Unused/Visual/StalkerWholeFrames07/CaptureOriginalFrames07.cs)
