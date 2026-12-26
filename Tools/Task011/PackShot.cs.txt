@@ -1,0 +1,150 @@
+using System;
+using System.IO;
+using System.Linq;
+using UnityEngine;
+using UnityEngine.Rendering.Universal;
+using UnityEngine.SceneManagement;
+using EmergencyShift;
+using EmergencyShift.Features.Scorpion.View;
+using Object = UnityEngine.Object;
+
+public static class PackShot
+{
+    const string Root = "Library/Task011/";
+    public static System.Threading.Tasks.Task<string> Before() => Record("ScorpionBefore");
+    public static System.Threading.Tasks.Task<string> Motion() => Record("ScorpionMotion");
+    public static System.Threading.Tasks.Task<string> After() => Record("ScorpionAfter");
+    public static System.Threading.Tasks.Task<string> Injury() => Record("ScorpionHit", true);
+
+    static void Render(Camera cam, RenderTexture rt, Texture2D tex, Stream file)
+    {
+        var active = RenderTexture.active;
+        var target = cam.targetTexture;
+        try
+        {
+            cam.targetTexture = rt;
+            cam.Render();
+            RenderTexture.active = rt;
+            tex.ReadPixels(new Rect(0, 0, 1280, 720), 0, 0, false);
+            var bytes = tex.GetRawTextureData();
+            file.Write(bytes, 0, bytes.Length);
+        }
+        finally
+        {
+            RenderTexture.active = active;
+            cam.targetTexture = target;
+        }
+    }
+
+    static async System.Threading.Tasks.Task<string> Record(string id, bool injury = false)
+    {
+        if (!Application.isPlaying)
+        {
+            throw new Exception("Requires Play");
+        }
+        await SceneManager.LoadSceneAsync("MechanicsSandbox", LoadSceneMode.Single);
+        await Awaitable.NextFrameAsync();
+        var map = SceneManager.GetActiveScene();
+        if (map.name != "MechanicsSandbox")
+        {
+            throw new Exception(map.name);
+        }
+        var roots = map.GetRootGameObjects();
+        var level = roots.SelectMany(o => o.GetComponentsInChildren<LevelContext2D>()).Single();
+        var pack = roots.SelectMany(o => o.GetComponentsInChildren<ScorpionPack2D>()).Single();
+        var actors = pack.Members.ToArray();
+        if (actors.Length != 4)
+        {
+            throw new Exception("Missing members");
+        }
+        var bodies = actors.Select(m => m.GetComponentsInChildren<SpriteRenderer>(true).Single(r => r.name == "Body")).ToArray();
+        var eyes = actors.Select(m => m.GetComponentsInChildren<SpriteRenderer>(true).Single(r => r.name == "Eyes")).ToArray();
+        var subject = actors[3];
+        level.Player.SetHealthCapacity(100, 100);
+        level.Player.GetComponent<PlayerMotor2D>().enabled = false;
+        level.Player.GetComponent<PlayerAim2D>().enabled = false;
+        var cam = Camera.main;
+        cam.GetComponent<CameraFollow2D>().enabled = false;
+        float roomZoom = cam.orthographicSize;
+        const float zoom = 2.4f;
+        var rt = RenderTexture.GetTemporary(1280, 720, 24);
+        var tex = new Texture2D(1280, 720, TextureFormat.RGB24, false);
+        var log = new System.Text.StringBuilder("frame,actor,x,y,aggro,attack,progress,cycle,alarms,hp,body,eyes,angle,heading,gather,eyeVisible,camX,camY,halfHeight,beam\n");
+        var dt = Time.captureDeltaTime;
+        try
+        {
+            Time.captureFramerate = 60;
+            for (int wait = 0; wait < 6 && Time.timeAsDouble - Time.fixedTimeAsDouble > .00334; wait++)
+            {
+                await Awaitable.NextFrameAsync();
+            }
+            var player = level.Player.GetComponent<Rigidbody2D>();
+            player.position = new Vector2(47.5f, -9.3f);
+            player.transform.position = player.position;
+            Physics2D.SyncTransforms();
+            var lights = roots.SelectMany(o => o.GetComponentsInChildren<Light2D>());
+            var ambient = lights.First(l => l.lightType == Light2D.LightType.Global && l.isActiveAndEnabled);
+            ambient.intensity = .69f;
+            ambient.color = Color.white;
+            level.Flashlight.Acquire();
+            level.Flashlight.AimAt(new Vector2(49, -13));
+            level.Flashlight.SetPower(false);
+            using (var close = File.Create(Root + id + ".rgb"))
+            using (var grip = File.Create(Root + id + "-strike.rgb"))
+            using (var wide = File.Create(Root + id + "-pack.rgb"))
+            {
+                for (int i = 0; i < 240; i++)
+                {
+                    if (i == 95)
+                    {
+                        level.Flashlight.SetPower(true);
+                    }
+                    if (injury && (i == 31 || i == 64 || i == 104))
+                    {
+                        subject.ReceiveBulletHit(1, subject.transform.position, Vector2.down);
+                    }
+                    await Awaitable.EndOfFrameAsync();
+                    if (!injury)
+                    {
+                        cam.orthographicSize = roomZoom;
+                        cam.transform.position = new Vector3(49.5f, -12, -10);
+                        Render(cam, rt, tex, wide);
+                    }
+                    cam.orthographicSize = zoom;
+                    if (!injury && i < 110)
+                    {
+                        var attacker = actors[0].transform.position;
+                        cam.transform.position = new Vector3(attacker.x, attacker.y, -10);
+                        Render(cam, rt, tex, grip);
+                    }
+                    var focus = subject.transform.position;
+                    cam.transform.position = new Vector3(focus.x, focus.y, -10);
+                    Render(cam, rt, tex, close);
+                    for (int n = 0; n < actors.Length; n++)
+                    {
+                        var m = actors[n];
+                        var p = m.transform.position;
+                        float yaw = bodies[n].transform.eulerAngles.z;
+                        float heading = Mathf.Atan2(m.Facing.y, m.Facing.x) * Mathf.Rad2Deg - 90;
+                        log.AppendLine($"{i},{n},{p.x:F6},{p.y:F6},{m.HasAggro},{m.IsAttacking},{m.AttackProgress:F6},{m.GaitPhase:F6},{pack.AlarmCount},{m.Health},{bodies[n].sprite.name},{eyes[n].sprite.name},{yaw:F4},{heading:F4},{m.IsGathering},{eyes[n].enabled},{focus.x:F6},{focus.y:F6},{zoom:F3},{level.Flashlight.IsOn}");
+                    }
+                }
+            }
+            if (injury)
+            {
+                var gore = subject.GetComponent<GoreBurst2D>();
+                var saved = gore.CaptureRemains();
+                gore.ValidateRemains(saved);
+                File.WriteAllText(Root + id + "-remains.json", JsonUtility.ToJson(saved, true));
+            }
+            return $"{id} zoom={zoom} room={roomZoom} alarms={pack.AlarmCount} aggro={actors.Count(m => m.HasAggro)}";
+        }
+        finally
+        {
+            File.WriteAllText(Root + id + ".csv", log.ToString());
+            Time.captureDeltaTime = dt;
+            RenderTexture.ReleaseTemporary(rt);
+            Object.Destroy(tex);
+        }
+    }
+}

@@ -40,6 +40,8 @@ namespace EmergencyShift.Features.Scorpion.View
         public float AttackProgress => controller?.Model.AttackProgress ?? 0;
         public float GaitPhase => controller?.Model.GaitPhase ?? 0;
         public float DeathTime => controller?.Model.DeathTime ?? 0;
+        internal Vector2 PreviousFacing { get; private set; }
+        internal float DisplayedGait => controller.Model.SampleGait(Vector2.Distance(transform.position, previousPosition));
         public Vector2 AttackHeading => controller?.Model.Heading ?? Vector2.up;
         public Vector2 Facing => controller?.Model.Facing ?? (Vector2)transform.up;
         public Vector2 Velocity => body != null ? body.linearVelocity : Vector2.zero;
@@ -80,12 +82,14 @@ namespace EmergencyShift.Features.Scorpion.View
             controller = factory.Create(definition, presentation, new ScorpionMotionAdapter(motor), new EnemyBrainMelee2D(melee), transform.up);
             health.Initialize(definition.MaximumHealth);
             health.Died += OnDied;
+            PreviousFacing = Facing;
             previousPosition = body.position;
         }
 
         private void FixedUpdate()
         {
             float travelled = Vector2.Distance(body.position, previousPosition);
+            PreviousFacing = Facing;
             previousPosition = body.position;
             // Separation, walls and contacts can reduce the requested speed to zero.
             // Start the next acceleration from the movement that physics actually allowed.

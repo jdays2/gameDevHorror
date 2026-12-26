@@ -156,6 +156,45 @@ namespace EmergencyShift.Tests
         }
 
         [Test]
+        public void RenderingAcrossAContactNeverTriggersAnEarlyStrike()
+        {
+            var controller = Controller(new Clock(), new Motor(), new Melee());
+            controller.Alert();
+            var model = controller.Model;
+            float cycle = model.Settings.DistancePerCycle;
+            model.AdvanceTravel(.96f * cycle);
+
+            Assert.That(model.SampleGait(.05f * cycle), Is.EqualTo(.01f).Within(.00001f));
+            Assert.That(model.SampleGait(.06f * cycle), Is.EqualTo(.02f).Within(.00001f));
+            Assert.That(model.SampleGait(0), Is.EqualTo(.96f).Within(.00001f));
+            Assert.That(model.SampleGait(2 * cycle), Is.EqualTo(model.GaitPhase));
+            Assert.That(model.CrossedGaitBoundary, Is.False);
+
+            model.AdvanceTravel(.06f * cycle);
+            Assert.That(model.GaitPhase, Is.EqualTo(.02f).Within(.00001f));
+            Assert.That(model.CrossedGaitBoundary, Is.True);
+        }
+
+        [Test]
+        public void GatheringSamplesElapsedTimeWithoutChangingCombatOrUsingTravel()
+        {
+            var clock = new Clock();
+            var melee = new Melee { Ready = true };
+            var controller = Controller(clock, new Motor(), melee);
+            controller.Alert();
+            var model = controller.Model;
+            model.AdvanceTravel(.5f * model.Settings.DistancePerCycle);
+            MotionStep(controller, Vector2.up);
+            clock.Time = model.Settings.GatherCycleSeconds * .25;
+            Assert.That(model.SampleGait(.1f), Is.EqualTo(.75f).Within(.00001f));
+            clock.Time += model.Settings.GatherCycleSeconds;
+            Assert.That(model.SampleGait(0), Is.EqualTo(1));
+            Assert.That(model.GaitPhase, Is.EqualTo(.5f));
+            Assert.That(model.State, Is.EqualTo(ScorpionState.Gathering));
+            Assert.That(melee.Begins, Is.Zero);
+        }
+
+        [Test]
         public void SharedSettingsDoNotShareGaitAggroOrDeath()
         {
             var settings = Settings();

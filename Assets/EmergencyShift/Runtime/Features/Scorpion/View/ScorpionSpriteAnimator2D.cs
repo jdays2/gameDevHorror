@@ -23,28 +23,32 @@ namespace EmergencyShift.Features.Scorpion.View
                 }
                 return;
             }
-            Face(actor.Facing);
+            // Rigidbody2D interpolates the root. Follow the same interval when turning,
+            // but lock the exact strike heading as soon as the claws commit.
+            Vector2 direction = actor.Facing;
+            if (!actor.IsAttacking)
+            {
+                float alpha = (float)((Time.timeAsDouble - Time.fixedTimeAsDouble) / Time.fixedDeltaTime);
+                direction = Vector2.Lerp(actor.PreviousFacing, direction, alpha);
+            }
+            Face(direction);
             eyes.enabled = actor.HasTargetLineOfSight;
             if (actor.IsAttacking)
             {
-                body.sprite = set.Attack.FrameAt(actor.AttackProgress * set.Attack.Duration);
-                eyes.sprite = set.AttackEyes.FrameAt(actor.AttackProgress * set.AttackEyes.Duration);
+                float progress = actor.AttackProgress;
+                body.sprite = set.Attack.FrameAt(progress * set.Attack.Duration);
+                eyes.sprite = set.AttackEyes.FrameAt(progress * set.AttackEyes.Duration);
             }
-            else if (actor.HasAggro && (actor.Velocity.sqrMagnitude > .0004f || actor.IsGathering))
+            else if (actor.HasAggro)
             {
-                float age = actor.GaitPhase * set.Run.Duration;
-                body.sprite = set.Run.FrameAt(age);
-                eyes.sprite = set.RunEyes.FrameAt(age);
-            }
-            else if (!actor.HasAggro)
-            {
-                body.sprite = set.Idle;
-                eyes.sprite = set.IdleEyes;
+                float phase = actor.DisplayedGait;
+                body.sprite = set.Run.FrameAt(phase * set.Run.Duration);
+                eyes.sprite = set.RunEyes.FrameAt(phase * set.RunEyes.Duration);
             }
             else
             {
-                body.sprite = set.Run.FrameAt(actor.GaitPhase * set.Run.Duration);
-                eyes.sprite = set.RunEyes.FrameAt(actor.GaitPhase * set.RunEyes.Duration);
+                body.sprite = set.Idle;
+                eyes.sprite = set.IdleEyes;
             }
         }
 

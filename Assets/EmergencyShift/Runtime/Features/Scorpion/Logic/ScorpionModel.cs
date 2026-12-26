@@ -73,13 +73,32 @@ namespace EmergencyShift.Features.Scorpion.Logic
             Facing = new Vector2(Mathf.Cos(angle), Mathf.Sin(angle));
         }
 
+        // Read the existing gait at the displayed position. Rendering must not
+        // advance the contact clock used for the strike or the next footstep.
+        public float SampleGait(float distanceSinceTick)
+        {
+            if (State == ScorpionState.Gathering)
+            {
+                return Mathf.Clamp01(GatherProgress);
+            }
+            return PhaseAfterTravel(distanceSinceTick);
+        }
+
+        private float GatherProgress => gatherPhase + (float)(clock.Time - gatherAt) / Settings.GatherCycleSeconds;
+
+        private float PhaseAfterTravel(float distance)
+        {
+            if (State == ScorpionState.Charging && float.IsFinite(distance) && distance >= 0 && distance < Settings.DistancePerCycle)
+            {
+                return Mathf.Repeat(GaitPhase + distance / Settings.DistancePerCycle, 1);
+            }
+            return GaitPhase;
+        }
+
         public void AdvanceTravel(float distance)
         {
             previousPhase = GaitPhase;
-            if (State == ScorpionState.Charging && float.IsFinite(distance) && distance >= 0 && distance < Settings.DistancePerCycle)
-            {
-                GaitPhase = Mathf.Repeat(GaitPhase + distance / Settings.DistancePerCycle, 1);
-            }
+            GaitPhase = PhaseAfterTravel(distance);
         }
 
         internal void Alert()
@@ -110,7 +129,7 @@ namespace EmergencyShift.Features.Scorpion.Logic
 
         public bool AdvanceGather()
         {
-            float phase = gatherPhase + (float)(clock.Time - gatherAt) / Settings.GatherCycleSeconds;
+            float phase = GatherProgress;
             GaitPhase = Mathf.Clamp01(phase);
             if (phase < 1)
             {
