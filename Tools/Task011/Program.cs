@@ -8,6 +8,15 @@ var rects = JsonDocument.Parse(File.ReadAllText("Concepts/Used/Stalker/PaleFlesh
 var keys = File.ReadAllLines(path + "points.csv").Select(row => row.Split(',').Select(int.Parse).Chunk(2).Select(n => new V(n[0], n[1])).ToArray()).ToArray();
 int[] order = [0, 2, 6, 1, 4, 5, 3, 7];
 V[] origins = [new(-41, -44), new(41, -44), new(-52, -5), new(52, -5), new(-46, 53), new(46, 53)];
+bool grounded = !args.Contains("--original");
+var trajectory = Enumerable.Range(0, 64).Select(n => origins.Select((root, j) =>
+{
+    var (joint, toe, lift) = Footfall.Pose(j, root, n / 64f);
+    return new[] { root.X, root.Y, joint.X, joint.Y, toe.X, toe.Y, lift };
+}));
+File.WriteAllText(path + "steps.json", JsonSerializer.Serialize(trajectory));
+if (args.Contains("--pose")) return;
+
 V Read(int i, int j)
 {
     var frame = keys[order[(i + 8) % 8]];
@@ -38,17 +47,22 @@ C ColorAt(int index, V p)
     offset += 1536 * 4;
     return C.Lerp(top, C.Lerp(Pixel(offset), Pixel(offset + 4), p.X - x), p.Y - y);
 }
-// Render the entire moving drawing at eight subframes per source interval.
+// The support pass keeps the entire Walk01 painting (order[3]) stable across the cycle.
+// --original reproduces the eight-key interpolation used for comparison.
 const int Side = 432;
 const int N = 8;
 Parallel.For(0, 8 * N, new ParallelOptions { MaxDegreeOfParallelism = 6 }, n =>
 {
-    int i = n / N;
-    float t = n % N / (float)N;
+    int i = grounded ? 3 : n / N;
+    float t = grounded ? 0 : n % N / (float)N;
     var field = new List<SpanGuide>();
     for (int j = 0; j < 6; j++)
     {
         V root = origins[j], joint = Sample(i, j, t), tip = Sample(i, j + 6, t);
+        if (grounded)
+        {
+            (joint, tip, _) = Footfall.Pose(j, root, n / 64f);
+        }
         V a = Read(i, j), b = Read(i + 1, j);
         field.Add(new SpanGuide(root, joint, root, a, root, b));
         field.Add(new SpanGuide(joint, tip, a, Read(i, j + 6), b, Read(i + 1, j + 6)));
@@ -71,7 +85,7 @@ Parallel.For(0, 8 * N, new ParallelOptions { MaxDegreeOfParallelism = 6 }, n =>
                 V q = p - guide.start;
                 float f = V.Dot(q, guide.edge) * guide.recip;
                 float d = V.DistanceSquared(q, guide.edge * Math.Clamp(f, 0, 1));
-                float w = Kernel(d + 100);
+                float w = Kernel(d + 100) * (1 + 16 * Limit(d) * Math.Clamp((p.Length() - 104) * .03f, 0f, 1f));
                 float height = V.Dot(q, guide.normal);
                 u += (guide.da + guide.ea * f + guide.na * height) * w;
                 v += (guide.db + guide.eb * f + guide.nb * height) * w;
@@ -86,7 +100,7 @@ Parallel.For(0, 8 * N, new ParallelOptions { MaxDegreeOfParallelism = 6 }, n =>
     var correction = new V[Side * Side];
     var a1 = new float[Side * Side];
     var b1 = new float[Side * Side];
-    if (n % N != 0)
+    if (!grounded && n % N != 0)
     {
         foreach (int scale in new[] { 4, 3, 2, 1, 1 })
         {
@@ -179,6 +193,12 @@ Parallel.For(0, 8 * N, new ParallelOptions { MaxDegreeOfParallelism = 6 }, n =>
 
     File.WriteAllBytes(path + n + ".raw", result);
 });
+float Limit(float squared)
+{
+    if (!grounded) return 0;
+    float t = Math.Clamp((squared - 225f) / 400f, 0f, 1f);
+    return 1 - t * t * (3 - 2 * t);
+}
 static float Kernel(float x) => 1 / (x * x * x);
 record struct Box(int x, int y, int w, int h);
 readonly struct SpanGuide

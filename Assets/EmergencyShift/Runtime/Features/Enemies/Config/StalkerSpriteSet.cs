@@ -18,6 +18,9 @@ namespace EmergencyShift.Features.Enemies.Config
         [SerializeField, Tooltip("Optional backing steps, one whole sprite per movement phase.")]
         private Sprite[] retreatFrames;
         [SerializeField, Range(0, .5f)] private float impactFold;
+        [SerializeField, Range(0, .25f), Tooltip("Fraction of the clip reserved for each neutral bookend.")]
+        private float attackTransitionFraction;
+
         public float ImpactFold => impactFold;
         public int Phases => phases;
         public int ClosureRows => closureRows;
@@ -31,6 +34,23 @@ namespace EmergencyShift.Features.Enemies.Config
             int row = Mathf.Clamp(Mathf.RoundToInt(Mathf.Clamp01(fold) * (closureRows - 1)), 0, closureRows - 1);
             int column = Mathf.Clamp(Mathf.FloorToInt(Mathf.Repeat(phase, 1) * phases), 0, phases - 1);
             return row * phases + column;
+        }
+
+        // In the six-drawing bite the first and last slots are neutral.
+        // Settle to the nearer tripod exchange, then retrace it on recovery.
+        public bool TryAttackTransition(float phase, float progress, out int frame)
+        {
+            frame = 0;
+            float edge = Mathf.Min(progress, 1f - progress);
+            if (attackTransitionFraction <= 0 || edge >= attackTransitionFraction)
+            {
+                return false;
+            }
+
+            float exchange = Mathf.Round(phase * 2f) * .5f;
+            float amount = Mathf.SmoothStep(0, 1, edge / attackTransitionFraction);
+            frame = FrameIndex(Mathf.Lerp(phase, exchange, amount), 0);
+            return true;
         }
 
         public Sprite Frame(int index) => frames[index];
@@ -48,7 +68,8 @@ namespace EmergencyShift.Features.Enemies.Config
 
         public void Validate()
         {
-            if (!float.IsFinite(impactFold) || impactFold < 0 || impactFold > .5f ||
+            if (!float.IsFinite(attackTransitionFraction) || attackTransitionFraction < 0 || attackTransitionFraction > .25f ||
+                !float.IsFinite(impactFold) || impactFold < 0 || impactFold > .5f ||
                 phases < 2 || closureRows < 2 || !float.IsFinite(closureSeconds) || closureSeconds < .01f ||
                 !float.IsFinite(compactWalkingFold) || compactWalkingFold < .1f || compactWalkingFold > .9f ||
                 !float.IsFinite(compactStrideScale) || compactStrideScale < .1f || compactStrideScale > 1 ||

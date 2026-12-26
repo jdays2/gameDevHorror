@@ -24,9 +24,9 @@ public static class Sheet
     {
         (type ?? target.GetType()).GetField(field, Private).SetValue(target, value);
     }
-    public static System.Threading.Tasks.Task<string> Light() => Live("Live", true, false);
-    public static System.Threading.Tasks.Task<string> Chase() => Live("Live", false, false);
-    public static System.Threading.Tasks.Task<string> Impact() => Live("Live", false, true);
+    public static System.Threading.Tasks.Task<string> Light() => Live("Support", true, false);
+    public static System.Threading.Tasks.Task<string> Chase() => Live("Support", false, false);
+    public static System.Threading.Tasks.Task<string> Impact() => Live("Support", false, true);
     static async System.Threading.Tasks.Task<string> Live(string design, bool beam, bool impact)
     {
         if (!Application.isPlaying || SceneManager.GetActiveScene().name != "MorgueRouteTest")

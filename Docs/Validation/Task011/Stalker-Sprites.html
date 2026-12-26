@@ -7,22 +7,23 @@ input{width:100%;accent-color:#a8e7cd}output{font-variant-numeric:tabular-nums;c
 </style>
 <header><h1>Сталкер · Цельные спрайты</h1><small>MorgueRouteTest　/　Unity　/　60 кадров/с</small></header>
 <div class="row" id="nav"></div>
-<video playsinline muted autoplay loop preload="auto" poster="Stalker-Step.png"></video>
+<video playsinline muted autoplay loop preload="auto" poster="Stalker-Support.png"></video>
 <div class="row" id="marks"></div>
 <div class="row" id="tools"><button id="pause">Пауза</button><button id="back">−1 кадр</button><button id="next">+1 кадр</button><select aria-label="Скорость"><option value="1">1×</option><option value=".5">0,5×</option><option value=".25">0,25×</option></select><output></output><a id="anchor">Открыть MP4</a></div>
 <input type="range" min="0" value="0" aria-label="Кадр"><p id="note"></p>
 <script>
 const $=s=>document.querySelector(s), film=$('video'),bar=$('input'),list=[
-['8 и 64 позы','Stalker-Step','Слева предыдущая версия. Справа те же восемь рисунков с семью переходными позами между соседними рисунками. Два повтора, затем замедление. Обе записи увеличены одинаково.',{'В темпе игры':0,'Медленно':308}],
-['Погоня и укус','Live-chase','Камера игры. Ходьба из 64 поз, затем исходная атака.',{'Ходьба':0,'Замах':154,'Укус':173,'Возврат':196}],
-['Свет и отход','Live-beam','При включении фонаря Сталкер закрывает глаз и пятится. После паузы снова раскрывается. У отхода отдельный цикл из восьми рисунков.',{'Свет':78,'Сжатие':148,'Отход':164,'Ожидание':226,'Раскрытие':406}],
-['Урон и разрыв','Live-hurt','Камера приближена. Первое попадание снимает одно очко здоровья, второе смертельно. Разлёт фрагментов зависит от случайной раскладки.',{'Попадание':59,'Разрыв':123,'Останки':190}],
+['Опора лап','Stalker-Support','Слева предыдущий шаг, справа новый. По 64 позы, одинаковая скорость и камера. Следите за кончиками когтей относительно швов плитки.',{'В темпе игры':0,'Медленно':308}],
+['8 и 64 позы','Stalker-Step','Первый опыт. Слева исходная версия, справа те же восемь рисунков с семью переходными позами между соседними рисунками. Два повтора, затем замедление. Обе записи увеличены одинаково.',{'В темпе игры':0,'Медленно':308}],
+['Погоня и укус','Support-chase','Камера игры. При замахе лапы переходят из текущего шага в позу укуса.',{'Ходьба':0,'Замах':154,'Укус':173,'Возврат':196}],
+['Свет и отход','Support-beam','При включении фонаря Сталкер закрывает глаз и пятится. После паузы снова раскрывается. У отхода отдельный цикл из восьми рисунков.',{'Свет':78,'Сжатие':148,'Отход':164,'Ожидание':226,'Раскрытие':406}],
+['Урон и разрыв','Support-hurt','Камера приближена. Первое попадание снимает одно очко здоровья, второе смертельно. Разлёт фрагментов зависит от случайной раскладки.',{'Попадание':59,'Разрыв':123,'Останки':190}],
 ['Раннее сравнение','Stalker-Sprites','Предыдущая итерация. Слева исходная игра, справа исправленные состояния до добавления промежуточных кадров ходьбы. Кадрирование следует за Сталкером.',{'Шаг':0,'Укус':171,'Сжатие':318,'Отход':331,'Возврат':456,'Урон':614,'Разрыв':678}]];
 function button(parent,label,action){const b=document.createElement('button');b.textContent=label;b.onclick=action;$(parent).append(b)}
 function frame(){return Math.floor(film.currentTime*60+.001)}
 function step(v){film.pause();film.currentTime=(Math.min(+bar.max,Math.max(0,v))+.1)/60}
 function openClip(i){
- let [,name,caption,marks]=list[i];film.src=name+'.mp4';film.poster=i===0?'Stalker-Step.png':'';film.playbackRate=+$('select').value;$('#anchor').href=film.src;
+ let [,name,caption,marks]=list[i];film.src=name+'.mp4';film.poster=i===0?'Stalker-Support.png':'';film.playbackRate=+$('select').value;$('#anchor').href=film.src;
  $('#note').textContent=caption;$('#marks').replaceChildren();for(let [title,f] of Object.entries(marks))button('#marks',title,()=>step(f));
  [...$('#nav').children].forEach((b,j)=>b.setAttribute('aria-pressed',i===j));film.play().catch(()=>{});
 }

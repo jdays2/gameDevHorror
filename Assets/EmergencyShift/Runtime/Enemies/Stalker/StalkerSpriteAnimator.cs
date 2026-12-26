@@ -40,6 +40,11 @@ namespace EmergencyShift
         {
             if (attackSpriteSet == null)
             {
+                if (spriteSet != null && spriteSet.TryAttackTransition(phase, progress, out frame))
+                {
+                    sprite = spriteSet.Frame(frame);
+                    return true;
+                }
                 return base.TrySelectAttackFrame(phase, progress, out sprite, out frame);
             }
             frame = attackSpriteSet.FrameIndex(phase, progress, behaviour.Definition.StrikeAt, behaviour.Definition.AttackDuration);
