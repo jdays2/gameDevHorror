@@ -1,0 +1,121 @@
+using UnityEngine;
+using UnityEditor;
+using EmergencyShift;
+using System;
+using System.IO;
+using System.Linq;
+using UnityEngine.Rendering.Universal;
+using UnityEngine.SceneManagement;
+using Object = UnityEngine.Object;
+
+public static class Twins
+{
+    const string Base = "Library/Task011/";
+    static T[] All<T>() where T : Component
+    {
+        return SceneManager.GetActiveScene().GetRootGameObjects().SelectMany(g => g.GetComponentsInChildren<T>(true)).ToArray();
+    }
+
+    public static async System.Threading.Tasks.Task<string> Run()
+    {
+        if (!Application.isPlaying || SceneManager.GetActiveScene().name != "MorgueRouteTest")
+        {
+            throw new Exception("Requires MorgueRouteTest in Play");
+        }
+        var level = All<LevelContext2D>().Single();
+        var cam = Camera.main;
+        cam.GetComponent<CameraFollow2D>().enabled = false;
+        Vector2 center = new Vector2(39.25f, -13.85f);
+        cam.transform.position = new Vector3(center.x, center.y, -10);
+        foreach (var e in All<EnemyHealth2D>())
+        {
+            e.gameObject.SetActive(false);
+        }
+        foreach (var c in All<Canvas>())
+        {
+            c.enabled = false;
+        }
+        level.Player.GetComponent<PlayerMotor2D>().enabled = false;
+        level.Player.GetComponent<PlayerAim2D>().enabled = false;
+        level.Player.GetComponent<PlayerWeapon2D>().enabled = false;
+        var player = level.Player.GetComponent<Rigidbody2D>();
+        player.constraints = RigidbodyConstraints2D.FreezeAll;
+        player.position = center + Vector2.right * 2.6f;
+        player.transform.position = player.position;
+        Physics2D.SyncTransforms();
+        level.Flashlight.Acquire();
+        level.Flashlight.AimAt(center);
+        level.Flashlight.SetPower(false);
+        var ambient = All<Light2D>().First(l => l.lightType == Light2D.LightType.Global && l.isActiveAndEnabled);
+        ambient.intensity = .69f;
+        ambient.color = Color.white;
+        var prefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/EmergencyShift/Prefabs/Enemies/ShadowStalker.prefab");
+        var actor = level.CreateInstance(prefab, center + new Vector2(-2.5f, 1.38f), Quaternion.identity);
+        var enemy = actor.GetComponent<ShadowStalker2D>();
+        var driver = actor.GetComponent<StalkerSpriteAnimator>();
+        var spr = actor.transform.Find("Visual/Body").GetComponent<SpriteRenderer>();
+        var second = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/EmergencyShift/Prefabs/Enemies/Sleeper.prefab");
+        var blue = level.CreateInstance(second, center + new Vector2(-2.5f, -1.38f), Quaternion.identity);
+        var sleeper = blue.GetComponent<Sleeper2D>();
+        var moving = blue.GetComponent<SleeperSpriteAnimator>();
+        var other = blue.transform.Find("Visual/Body").GetComponent<SpriteRenderer>();
+        var rt = RenderTexture.GetTemporary(1280, 720, 24);
+        var pixels = new Texture2D(1280, 720, TextureFormat.RGB24, false);
+        var oldTarget = cam.targetTexture;
+        var oldRate = Time.captureDeltaTime;
+        var log = new System.Text.StringBuilder("frame,stalker,x,y,pose,sleeper,x2,y2,pose2\n");
+        const string id = "Twins";
+        try
+        {
+            if (driver.SpriteSet != moving.SpriteSet)
+            {
+                throw new Exception("Expected a shared bank");
+            }
+            var chase = sleeper.CaptureState();
+            chase.state = Sleeper2D.BehaviourState.Hunting;
+            chase.aggro = true;
+            chase.heading = Vector2.right;
+            sleeper.RestoreState(chase);
+            moving.RestoreVisualRotation(Quaternion.Euler(0, 0, -75));
+            var snapshot = enemy.CaptureState();
+            snapshot.state = ShadowStalker2D.BehaviourState.Sneaking;
+            snapshot.aggro = true;
+            snapshot.approach = Vector2.right;
+            snapshot.escape = Vector2.left;
+            enemy.RestoreState(snapshot);
+            driver.RestoreVisualRotation(Quaternion.Euler(0, 0, -105));
+            Time.captureFramerate = 60;
+            using (var file = File.Create(Base + id + ".rgb"))
+            {
+                for (int i = 0; i < 175; i++)
+                {
+                    await Awaitable.EndOfFrameAsync();
+
+                    var prior = RenderTexture.active;
+                    cam.targetTexture = rt;
+                    cam.Render();
+                    RenderTexture.active = rt;
+                    pixels.ReadPixels(new Rect(0, 0, 1280, 720), 0, 0, false);
+                    RenderTexture.active = prior;
+                    cam.targetTexture = oldTarget;
+                    var data = pixels.GetRawTextureData();
+                    file.Write(data, 0, data.Length);
+                    var p = actor.transform.position;
+                    var q = blue.transform.position;
+                    log.AppendLine($"{i},{enemy.State},{p.x:F4},{p.y:F4},{spr.sprite.name},{sleeper.State},{q.x:F4},{q.y:F4},{other.sprite.name}");
+                }
+            }
+            return id + " " + enemy.State + " " + sleeper.State;
+        }
+        finally
+        {
+            File.WriteAllText(Base + id + ".csv", log.ToString());
+            Time.captureDeltaTime = oldRate;
+            cam.targetTexture = oldTarget;
+            RenderTexture.ReleaseTemporary(rt);
+            Object.Destroy(pixels);
+            Object.Destroy(actor);
+            Object.Destroy(blue);
+        }
+    }
+}

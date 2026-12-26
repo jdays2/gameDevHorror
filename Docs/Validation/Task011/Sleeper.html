@@ -1,0 +1,35 @@
+<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Спящий · Спрайты</title>
+<style>
+*{box-sizing:border-box}body{background:#101215;color:#f3f3ed;font:16px/1.45 system-ui;margin:auto;padding:20px 16px 36px;max-width:1192px}
+h1{font-size:clamp(22px,3vw,32px);margin:0 0 14px;letter-spacing:-.04em}small,a{font-size:14px;color:#a8e7cd}header,.row{display:flex;align-items:center;gap:7px;flex-wrap:wrap}header{justify-content:space-between}button,select{font:inherit;color:inherit;border:1px solid #3b4349;background:#20242a;padding:7px 12px;cursor:pointer;border-radius:8px}
+button:hover,button[aria-pressed=true]{background:#a8e7cd;color:#111618}video{display:block;width:100%;height:min(60vh,704px);background:#14161b;margin:12px 0;object-fit:contain}
+input{width:100%;accent-color:#a8e7cd}output{font-variant-numeric:tabular-nums;color:#ddd}p{color:#c8cccf;margin:10px 0;font-size:15px}#anchor{margin-left:auto}#tools{margin-top:12px} @media(max-width:690px){video{height:58vw}button,select{font-size:14px;padding:6px 8px}}
+</style>
+<header><h1>Спящий · Свет и движение</h1><a href="Pair.html">Сравнить со Сталкером</a><small>MorgueRouteTest　/　Unity　/　60 кадров/с</small></header>
+<div class="row" id="nav"></div>
+<video playsinline muted autoplay loop preload="auto" poster="Twins.png"></video>
+<div class="row" id="marks"></div>
+<div class="row" id="tools"><button id="pause">Пауза</button><button id="back">−1 кадр</button><button id="next">+1 кадр</button><select aria-label="Скорость"><option value="1">1×</option><option value=".5">0,5×</option><option value=".25">0,25×</option></select><output></output><a id="anchor">Открыть MP4</a></div>
+<input type="range" min="0" value="0" aria-label="Кадр"><p id="note"></p>
+<script>
+const $=s=>document.querySelector(s), film=$('video'),bar=$('input'),list=[
+['Вместе в игре','Twins','Верхний — Сталкер, нижний — Спящий. Оба уже заметили игрока. На них падает один и тот же свет. У каждого своя скорость погони.',{'Старт':0,'Шаг':26,'Погоня':68,'Замах':89,'Укус':129}],
+['До и после','Sleeper','Обе записи из Unity. Слева старые позы, справа те же позы и шаг, что у Сталкера, в холодной палитре. После броска повтор с замедлением в четыре раза.',{'Сон':0,'Свет':30,'Подъём':69,'Первый шаг':124,'Бросок':209,'Медленно':350}],
+['Новая версия','SleepAfter-beam','Полный кадр камеры. На 30-м кадре включён фонарь, затем игрок отходит. Спящий сохраняет цель после выключения света.',{'Подъём':69,'Шаг':124,'Замах':209,'Укус':243,'Возврат':273}],
+['Попадания','SleepAfter-hurt','Два попадания. При первом Спящий моргает. Смертельное приходится на бросок.',{'Перед попаданием':55,'Попадание':59,'Разрыв':123,'Останки':205}],
+['Исходная запись','SleepBefore-beam','Обратите внимание на дополнительные когти в двух средних позах и смену силуэта при первом шаге.',{'Сон':0,'Лишние когти':84,'Раскрытие':103,'Шаг':124}]];
+function button(parent,label,action){const b=document.createElement('button');b.textContent=label;b.onclick=action;$(parent).append(b)}
+function frame(){return Math.floor(film.currentTime*60+.001)}
+function step(v){film.pause();film.currentTime=(Math.min(+bar.max,Math.max(0,v))+.1)/60}
+function openClip(i){
+ let [,name,caption,marks]=list[i];film.src=name+'.mp4';film.poster=i===0?'Twins.png':'';film.playbackRate=+$('select').value;$('#anchor').href=film.src;
+ $('#note').textContent=caption;$('#marks').replaceChildren();for(let [title,f] of Object.entries(marks))button('#marks',title,()=>step(f));
+ [...$('#nav').children].forEach((b,j)=>b.setAttribute('aria-pressed',i===j));film.play().catch(()=>{});
+}
+list.forEach(([title],i)=>button('#nav',title,()=>openClip(i)));film.onloadedmetadata=()=>{bar.max=Math.round(film.duration*60)-1;film.playbackRate=+$('select').value};
+$('#pause').onclick=film.onclick=()=>film.paused?film.play():film.pause();$('#back').onclick=()=>step(frame()-1);$('#next').onclick=()=>step(frame()+1);
+bar.oninput=()=>step(+bar.value);$('select').onchange=e=>film.playbackRate=+e.target.value;
+document.onkeydown=e=>{if(['ArrowLeft','ArrowRight','Space'].includes(e.code)){e.preventDefault();if(e.code==='Space')$('#pause').click();else step(frame()+(e.code==='ArrowLeft'?-1:1))}};
+function tick(){bar.value=frame();$('output').textContent='Кадр '+bar.value+' / '+bar.max;$('#pause').textContent=film.paused?'Смотреть':'Пауза';requestAnimationFrame(tick)}
+openClip(0);tick()
+</script></html>

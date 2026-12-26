@@ -65,10 +65,20 @@ namespace EmergencyShift
                 return base.TrySelectLocomotionFrame(phase, out sprite, out frame);
             }
 
+            bool waking = Presentation.BodyPosture == EnemyBodyPosture.Unfolding;
             float target = BodyFoldTarget;
-            // Follow the brain's .9 second waking timeline directly. If another state
-            // cuts that timeline short, finish the remaining body movement through rows.
-            if (!hasDisplayedBodyFold || Presentation.BodyPosture == EnemyBodyPosture.Unfolding)
+            if (waking)
+            {
+                // Centre the Stalker's normal opening speed on the wake midpoint.
+                // The eye and AI still follow the full wake time, including after a load.
+                float rate = Mathf.Max(1f, behaviour.BehaviourProfile.WakingSeconds / spriteSet.ClosureSeconds);
+                target = Mathf.Clamp01(.5f + (target - .5f) * rate);
+            }
+            if (impact != null)
+            {
+                target = Mathf.Max(target, spriteSet.ImpactFold * impact.ReactionWeight);
+            }
+            if (!hasDisplayedBodyFold || waking)
             {
                 DisplayedBodyFold = target;
             }
@@ -77,10 +87,8 @@ namespace EmergencyShift
                 DisplayedBodyFold = Mathf.MoveTowards(DisplayedBodyFold, target, Time.deltaTime / spriteSet.ClosureSeconds);
             }
             hasDisplayedBodyFold = true;
-            // The single wake sequence ends on the first gait pose. Remember the
-            // random spawn phase without changing the distance clock in the base class.
-            if (Presentation.BodyPosture == EnemyBodyPosture.Folded ||
-                Presentation.BodyPosture == EnemyBodyPosture.Unfolding)
+            // Start the first step on the same drawing that ends the opening.
+            if (Presentation.BodyPosture == EnemyBodyPosture.Folded || waking)
             {
                 wakingPhase = phase;
             }

@@ -137,12 +137,19 @@ namespace EmergencyShift.Tests
             var animator = enemy.GetComponent<SleeperSpriteAnimator>();
             Assert.That(animator, Is.Not.Null);
             Assert.That(animator.SpriteSet, Is.Not.Null);
-            Assert.That(AssetDatabase.GetAssetPath(animator.SpriteSet), Is.EqualTo("Assets/EmergencyShift/Art/Enemies/Sleeper/Wake/SleeperPaper.asset"));
+            var stalker = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/EmergencyShift/Prefabs/Enemies/ShadowStalker.prefab");
+            var reference = stalker.GetComponent<StalkerSpriteAnimator>().SpriteSet;
+            Assert.That(animator.SpriteSet, Is.SameAs(reference));
+            Assert.That(body.sharedMaterial.shader.name, Is.EqualTo("EmergencyShift/Sleeper Palette Lit"));
+            Assert.That(body.sprite, Is.SameAs(reference.Frame(reference.FrameIndex(0, 1))));
             Assert.That(animator.DisplayedBodyFold, Is.EqualTo(1).Within(.001f));
             Assert.That(animator.CurrentFrame / animator.SpriteSet.Phases, Is.EqualTo(animator.SpriteSet.ClosureRows - 1),
                 "Sleeping must use the last whole-body fold row, not only a shut eye.");
             Assert.That(enemy.GetComponent<EnemyPresentationSource2D>().BodyPosture, Is.EqualTo(EnemyBodyPosture.Folded));
-            Assert.That(body.bounds.size.x, Is.LessThan(1), "Sleeping silhouette must remain visibly compact.");
+            // Compare to the actual shared drawing, including its transparent padding.
+            Vector2 extended = reference.Frame(reference.FrameIndex(0, 0)).bounds.size;
+            Assert.That(body.sprite.bounds.size.x, Is.LessThan(extended.x * .65f));
+            Assert.That(body.sprite.bounds.size.y, Is.LessThan(extended.y * .65f));
             context.Flashlight.AimAt(enemy.transform.position);
             context.Flashlight.SetPower(true);
             var wall = new GameObject("Beam obstruction");

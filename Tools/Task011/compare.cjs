@@ -1,16 +1,18 @@
 const fs = require('fs');
+const sleeper = process.argv.includes('--sleeper');
 const root = 'Library/Task011/';
-const output = fs.openSync(root + 'steps.rgb','w');
+const output = fs.openSync(root + (sleeper?'dream.rgb':'steps.rgb'),'w');
 const src = Buffer.alloc(1280*720*3), pair=Buffer.alloc(768*384*3);
 for(const clip of ['chase']) {
   const hit=clip==='hurt';
-  const shots=['Stride-chase','Support-chase'].map(id=>({
+  const shots=(sleeper?['SleepBefore-beam','SleepAfter-beam']:['Stride-chase','Support-chase']).map(id=>({
     file:fs.openSync(root+id+'.rgb','r'),
     rows:fs.readFileSync(root+id+'.csv','utf8').trim().split(/\r?\n/).slice(1).map(s=>s.split(','))
   }));
-  const frames=clip==='beam'?505:250;
-  const indices=Array.from({length:frames},(_,i)=>i).filter(i=>clip!=='beam'||(i>=80&&i<260)||i>=380);
-  for(let k of [...indices.slice(0,154),...indices.slice(0,154),...indices.slice(10,86).flatMap(i=>[i,i,i,i])]) {
+  const indices=Array.from({length:sleeper?350:154},(_,i)=>i);
+  const slow=frames=>frames.flatMap(i=>[i,i,i,i]);
+  const sequence=sleeper?[...indices,...slow(indices.slice(60,210))]:[...indices,...indices,...slow(indices.slice(10,86))];
+  for(let k of sequence) {
     for(let n=0;n<2;n++){
       const {file,rows}=shots[n];
       const pos=Number(rows[k][hit?1:2]);

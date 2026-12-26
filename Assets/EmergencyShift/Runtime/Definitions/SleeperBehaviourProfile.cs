@@ -16,6 +16,8 @@ namespace EmergencyShift
         [SerializeField, Min(0)]
         private float recoverySeconds = .65f;
 
+        public float WakingSeconds => wakingSeconds;
+
         public bool IsValid => float.IsFinite(lightExposureSeconds) && lightExposureSeconds > 0 &&
             float.IsFinite(exposureDecay) && exposureDecay > 0 && float.IsFinite(wakingSeconds) && wakingSeconds > 0 &&
             float.IsFinite(recoverySeconds) && recoverySeconds >= 0;
