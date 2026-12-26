@@ -146,10 +146,12 @@ function brush(g){
         box(-2,-24,4,2,.7,black,null)
         box(-2,-7+kick,4,4,.5,slate,null)
     }
-    function longGun(rack){
+    function forearm(rack){
+        box(-4.8,-rack-7,9.6,14,1.8,'#a46b43',ink,.85)
+    }
+    function longGun(){
         box(-4,-19,8,35,2,slate)
         box(-3.1,-64,6.2,48,1.4,black)
-        box(-6,-rack-8,12,16,2.5,'#956342')
         box(-2.1,-63,4.2,45,1,'#536063',null)
         box(-3,-65,6,3,.6,black,null)
     }
@@ -169,22 +171,27 @@ function brush(g){
         }
         if(layer==='legs') return
         if(r.fall>.01) stroke(v(),r.core,32,shade)
-        const shotgun=()=>stamp(r.gun,r.ga,()=>longGun(r.rack),1,.32+.68*r.longOut)
+        const gunLayer=fn=>stamp(r.gun,r.ga,fn,1,.32+.68*r.longOut)
         const pistol=()=>stamp(r.pistol,r.pa,()=>handgun(4*r.recoil),1,.4+.6*r.pistolOut)
         const lamp=()=>stamp(r.lamp,r.yaw,()=>light(r.lit))
-        if(r.longOut<.3) shotgun()
+        if(r.longOut<.3){
+            gunLayer(()=>forearm(r.rack))
+            gunLayer(longGun)
+        }
         if(r.pistolOut<.3) pistol()
         if(r.lampOut<.3) lamp()
         stamp(r.core,r.tilt,coat,1+r.breath,1)
         for(const arm of r.arms) sleeve(arm)
         shoulderMount(r)
         if(r.pistolOut>=.3) pistol()
-        if(r.longOut>=.3) shotgun()
+        // The fore-end travels below the receiver and barrel, including the rear limit.
+        if(r.longOut>=.3) gunLayer(()=>forearm(r.rack))
         if(r.longOut>.85&&r.insert<.05){
             stamp(r.arms[0].hand,r.ga,()=>{
                 path('M-6 -5Q-3 -7 0 -5L0 5Q-6 8 -6 3Z',slate,ink,.8)
             })
         }
+        if(r.longOut>=.3) gunLayer(longGun)
         if(r.lampOut>=.3) lamp()
         if(r.clipped){
             stamp(r.socket,r.yaw,()=>{

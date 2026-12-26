@@ -207,7 +207,7 @@ function pose(id,e,t,d=0,bearing=0,game=false){
     const load=loadTime>=0?loadTime%.8:-1
     const cancel=(id==='interrupt'||id==='demo')&&loadTime>=.8&&loadTime<1.4&&t<12.6
     const insert=cancel?pulse(0,.22,.24,.6,load):pulse(0,.18,.57,.8,load)
-    const rack=(game?28:35)-18*keys((pumpTime-.16)/.69,[0,.02,.28,.79,1,1,.92,.66,.17,-.04,0])
+    const rack=(game?32:35)-(game?12:15)*keys((pumpTime-.16)/.69,[0,.02,.28,.79,1,1,.92,.66,.17,-.04,0])
     const brace=1-aiming+.45*hit+.8*reach+.58*fall
     // Player.prefab keeps the authoritative muzzle at (0.16, 0.63), scaled with the held weapon.
     const shortGrip=game?v(16,-39):v(8,-56)
