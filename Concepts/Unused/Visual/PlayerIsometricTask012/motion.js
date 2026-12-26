@@ -90,7 +90,9 @@ function gait(phase,t,d){
     }
     return {feet,world:v(dir.x*travel,dir.y*travel),sway,weight,opposition:opposition*dir.y*-1,drop}
 }
-function pose(id,e,t,d=0,bearing=0,game=false){
+// Keep the authored muzzle and beam in world space when enlarging the character.
+const worldSize=1.44
+function pose(id,e,t,d=0,bearing=0,game=false,size=game?worldSize:1){
     let phase=['start','stop','turn'].includes(id)?id:'idle'
     if(['walk','search','track'].includes(id)) phase='walk'
     if(id==='run') phase='run'
@@ -206,18 +208,20 @@ function pose(id,e,t,d=0,bearing=0,game=false){
     // Anchor both bores in the aim frame. Shoulders can breathe without dragging the sights.
     const brace=1-aiming+.45*hit+.55*reach
     const mount=(x,y)=>local(lerp(v(),core,fall),yaw,x,y)
-    const barrelLength=89.4
-    const pistol=lerp(at(22,9),mount(16,-33+9*brace+8*mag+8*recoil+21*fall),pistolOut)
-    const gun=lerp(at(21,9),mount(18.4,-24+7*brace+6*insert+8*recoil+24*fall),longOut)
+    const pistolReach=33-15*(size-1)
+    const gunReach=24-3*(size-1)
+    const barrelLength=113.4/size-gunReach
+    const pistol=lerp(at(22,9),mount(16/size,-pistolReach+9*brace+8*mag+8*recoil+21*fall),pistolOut)
+    const gun=lerp(at(21,9),mount(18.4/size,-gunReach+7*brace+6*insert+8*recoil+24*fall),longOut)
     const pa=yaw+.63*fall
     const ga=yaw+1.14*fall
-    const pistolScale=.12+.88*pistolOut
+    const pistolScale=(.12+.88*pistolOut)*(63/size-pistolReach)/30
     const gunScale=.065+.935*longOut
     const fore=local(gun,ga,-2,-rack*gunScale)
     const pocket=at(-25,2)
     const port=local(gun,ga,-7,-14)
     // The lens shares the aim pivot and 0.18 world-unit offset of Flashlight beam.
-    const light=local(head,yaw,0,-18)
+    const light=local(head,yaw,0,-18/size)
     const touch=toggle?pulse(0,.18,.3,.48,t):['draw','tuck'].includes(id)?pulse(.02,.32,.47,.79,t):0
     const muzzle=shot?local(gun,ga,0,-barrelLength*gunScale):local(pistol,pa,0,-30*pistolScale)
     const cardPos=rotate(v(-22,-39),heading)
@@ -268,5 +272,5 @@ function pose(id,e,t,d=0,bearing=0,game=false){
     const flash=recoilTime>=0&&recoilTime<.084
     const armed=Math.max(pistolOut,longOut)
     return {feet,world,label,yaw,tilt,lampOut,breath,core,head,arms,hit,fall,pistol,gun,pa,ga,pistolOut,longOut,
-        barrelLength,pistolScale,gunScale,light,lit,muzzle,flash,shot,recoil,mag:mag*(1-pulse(.48,.54,.74,.79,magTime)),shell,fore,rack,insert,cardHeld,cardPos,panelPos,armed}
+        size,barrelLength,pistolScale,gunScale,light,lit,muzzle,flash,shot,recoil,mag:mag*(1-pulse(.48,.54,.74,.79,magTime)),shell,fore,rack,insert,cardHeld,cardPos,panelPos,armed}
 }

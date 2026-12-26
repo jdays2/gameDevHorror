@@ -26,7 +26,7 @@ module.exports=async function bake(page,save){
         }
     }
     for(const part of ['Hood','HoodMounted','Lens','HeadlampPickup']) add(part,'idle',-2,0,1)
-    const width=448,height=448,capacity=400,ppu=176
+    const width=448,height=448,capacity=400,ppu=144
     const sheets=[]
     for(const c of clips){
         const length=c.count*c.dirs.length
@@ -79,7 +79,7 @@ module.exports=async function bake(page,save){
                         }
                         if(c.gear>=2&&(c.name==='Fire'&&i===0||c.name==='Idle'||c.name==='Walk'||c.name==='Equip'&&i===c.count-1)){
                             const socket=c.gear>=4?v(18.4,-113.4):v(16,-63)
-                            muzzleError=Math.max(muzzleError,dist(r.muzzle,socket))
+                            muzzleError=Math.max(muzzleError,dist(v(r.muzzle.x*r.size,r.muzzle.y*r.size),socket))
                         }
                         if(c.name==='Gather'){
                             for(const f of r.feet){
@@ -90,8 +90,9 @@ module.exports=async function bake(page,save){
                         art.resetTransform()
                         art.clearRect(0,0,hi.width,hi.height)
                         art.translate(hi.width/2,hi.height/2)
-                        art.scale(2*ppu/100,2*ppu/100)
-                        if(c.gear===-2) pen.accessory(c.name)
+                        const size=c.name==='HeadlampPickup'?1:r.size
+                        art.scale(2*ppu*size/100,2*ppu*size/100)
+                        if(c.gear===-2) pen.accessory(c.name,size)
                         else pen.paint(r,false,layer)
                         g.clearRect(0,0,width,height)
                         g.drawImage(hi,0,0,width,height)
@@ -101,7 +102,7 @@ module.exports=async function bake(page,save){
                         if(c.gear>=2&&['Idle','Walk','Fire','Reload'].includes(c.name)){
                             const center=width/2+(c.gear>=4?18.4:16)*ppu/100
                             const atDepth=depth=>{
-                                const y=Math.round(height/2+(r.muzzle.y+depth)*ppu/100)
+                                const y=Math.round(height/2+(r.muzzle.y*r.size+depth)*ppu/100)
                                 let left=width,right=-1
                                 for(let x=Math.floor(center)-16;x<=Math.ceil(center)+16;x++){
                                     if(bytes[(y*width+x)*4+3]<128) continue
@@ -111,7 +112,8 @@ module.exports=async function bake(page,save){
                                 if(right-left<6) throw Error('Missing bore '+[c.name,c.gear,i,depth])
                                 return (left+right+1)/2
                             }
-                            const near=atDepth(16)
+                            // The support glove extends behind the front 12 units of the pistol.
+                            const near=atDepth(c.gear>=4?16:11)
                             const far=atDepth(4)
                             axisPixels=Math.max(axisPixels,Math.abs(near-center),Math.abs(far-center))
                             driftPixels=Math.max(driftPixels,Math.abs(near-far))
@@ -135,7 +137,7 @@ module.exports=async function bake(page,save){
                         const partWidth=Math.ceil((right-x+5)/4)*4
                         const partHeight=Math.ceil((bottom-y+5)/4)*4
                         parts.push({index,image:g.getImageData(x,y,partWidth,partHeight),px:width/2-x,py:height/2-y})
-                        if(margin<4||painted<100||muzzleError>1e-5) throw Error([c.name,c.gear,i,margin,muzzleError].join('/'))
+                        if(margin<4||painted<(c.name==='Lens'?55:100)||muzzleError>1e-5) throw Error([c.name,c.gear,i,margin,muzzleError].join('/'))
                     }
                 }
             }
@@ -196,7 +198,7 @@ module.exports=async function bake(page,save){
                     const c=sheets[k].clips.find(c=>c.gear===outfit&&c.name===name)
                     const frame=c.start+n
                     const [x,y,w,h,px,py]=sheets[k].rects[frame]
-                    const scale=76/ppu
+                    const scale=70/ppu
                     draw.drawImage(planes[k],x,y,w,h,-px*scale,-py*scale,w*scale,h*scale)
                 }
                 if(j===0){

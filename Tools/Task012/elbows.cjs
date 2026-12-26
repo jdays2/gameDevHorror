@@ -41,7 +41,7 @@ async function run(){
                             const grip=r.arms[0].hand
                             maxGripError=Math.max(maxGripError,Math.hypot(grip.x-r.fore.x,grip.y-r.fore.y))
                             poses++
-                            for(let y=21;y<=61;y++){
+                            for(let y=21;y<=Math.min(61,r.barrelLength-6);y++){
                                 for(const x of [-2.7,0,2.7]){
                                     const offset=4*((470-y*7)*170+85+Math.round(x*7))
                                     const [red,green,blue,alpha]=data.subarray(offset,offset+4)

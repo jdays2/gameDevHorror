@@ -102,10 +102,16 @@ function brush(g){
             if(on) stamp(v(0,-18),0,lens)
         }
     }
-    function accessory(name){
-        if(name==='Hood') hood(false,false)
-        if(name==='HoodMounted') hood(true,false)
-        if(name==='Lens') lens()
+    function fitHood(size,mounted,on){
+        const scale=(1+.5*(size-1))/size
+        stamp(v(0,18*scale-18/size),0,()=>hood(mounted,on),scale,scale)
+    }
+    function accessory(name,size=1){
+        if(name==='Hood'||name==='HoodMounted') fitHood(size,name==='HoodMounted',false)
+        if(name==='Lens'){
+            const scale=(1+.5*(size-1))/size
+            stamp(v(),0,lens,scale,scale)
+        }
         if(name==='HeadlampPickup'){
             const band='M-6 -22C-51 -20 -39 29 2 28C39 27 51 -22 6 -22Z'
             mark(band,ink,13)
@@ -116,54 +122,77 @@ function brush(g){
             stamp(v(0,-21),0,housing,3.1,3.3)
         }
     }
-    function coat(){
-        path('M-28 -7C-19 -14 17 -14 28 -8Q36 3 26 10Q21 18 8 18L-10 18Q-28 16 -31 5Z',shade)
-        path('M-26 -7Q-17 -10 0 -10Q21 -12 27 -6L25 5L12 11L-11 9L-26 2Z',fabricGold,null)
-        box(-17,-10,34,28,12,black)
-        box(-12,11,24,12,3,'#93493b')
-        box(-11,12,22,4,1,'#b36049',null)
-        mark('M-3 19H3M0 16V22',tape,2)
+    // All contours run clockwise. Paint the outside stroke first, then fill
+    // their union once so that no outline survives inside either shoulder.
+    function taper(p,q,r0,r1){
+        const angle=Math.atan2(q.y-p.y,q.x-p.x)
+        const left=angle-PI/2
+        const right=angle+PI/2
+        g.moveTo(p.x+cos(right)*r0,p.y+sin(right)*r0)
+        g.arc(p.x,p.y,r0,right,left+2*PI)
+        g.arc(q.x,q.y,r1,left,right)
+        g.closePath()
     }
-    function sleeve({s,shoulder:a,elbow:b,wrist:c,hand,gloveAngle}){
-        // Draw the distal hand and cuff under the near upper arm on the return swing.
-        stamp(hand,gloveAngle,glove,-s,1)
-        // Stroke the perimeter of the whole sleeve before filling the fabric.
-        // The shoulder tapers to a common elbow radius, then narrows at the cuff.
-        function taper(p,q,r0,r1){
-            const angle=Math.atan2(q.y-p.y,q.x-p.x)
-            const left=angle-PI/2
-            const right=angle+PI/2
-            g.moveTo(p.x+cos(right)*r0,p.y+sin(right)*r0)
-            g.arc(p.x,p.y,r0,right,left+2*PI)
-            g.arc(q.x,q.y,r1,left,right)
+    function shoulders(r){
+        stamp(r.core,r.tilt,()=>{
+            g.moveTo(0,-13)
+            g.bezierCurveTo(15,-13,30,-12,30,0)
+            g.bezierCurveTo(30,13,18,17,0,18)
+            g.bezierCurveTo(-18,17,-30,13,-30,0)
+            g.bezierCurveTo(-30,-12,-15,-13,0,-13)
             g.closePath()
+        },1+r.breath,1)
+        for(const {s,shoulder,elbow} of r.arms){
+            taper(shoulder,elbow,8.5,6.8)
+            const travel=rotate(v(elbow.x-shoulder.x,elbow.y-shoulder.y),-r.tilt)
+            // Blend the back of a lowered sleeve into the sloping shoulder.
+            const rise=ease(0,13,travel.y)
+            const back=local(r.core,r.tilt,s*12,6)
+            taper(back,lerp(shoulder,elbow,rise),9,6.8)
         }
-        function fabric(extra,color){
-            g.beginPath()
-            taper(a,b,8.3+extra,6.8+extra)
-            taper(b,c,6.8+extra,5.15+extra)
-            g.fillStyle=color
-            g.fill()
-        }
-        fabric(1,ink)
-        fabric(0,'#b58339')
-        if(dist(b,c)>11){
-            const along=lerp(b,c,.81)
-            stroke(b,along,7,'#bf9043')
-        }
-        stamp(c,gloveAngle,()=>box(-5.3,-1,10.6,4,1.5,black,null))
-        // If the wrist folds under the shoulder the cuff disappears with it.
+    }
+    function suit(r){
+        for(const {hand,gloveAngle,s} of r.arms) stamp(hand,gloveAngle,glove,-s,1)
         g.beginPath()
-        taper(a,b,8.3,6.8)
+        shoulders(r)
+        for(const {elbow,wrist} of r.arms) taper(elbow,wrist,6.8,5.15)
+        g.lineWidth=2
+        g.strokeStyle=ink
+        g.stroke()
+        g.fillStyle='#b58339'
+        g.fill()
+        for(const {elbow,wrist,gloveAngle} of r.arms){
+            if(dist(elbow,wrist)>11) stroke(elbow,lerp(elbow,wrist,.81),7,'#bf9043')
+            stamp(wrist,gloveAngle,()=>box(-5.3,-1,10.6,4,1.5,black,null))
+        }
+        // Return swing: the shoulder cloth hides both the cuff and the glove.
+        g.beginPath()
+        shoulders(r)
         g.fillStyle=fabricGold
         g.fill()
         g.save()
         g.clip()
-        const angle=Math.atan2(b.y-a.y,b.x-a.x)-PI/2
-        stamp(a,angle,()=>{
-            path('M-9 3Q-1 5 9 3L9 7Q1 9 -9 7Z',tape,null)
+        stamp(r.core,r.tilt,()=>{
+            path('M-32 6Q0 21 32 6V24H-32Z','#ad7836',null)
+            path('M-29 -3Q-27 -12 -10 -11L-8 -9Q-23 -9 -29 -3Z','#dbab58',null)
+            path('M29 -3Q27 -12 10 -11L8 -9Q23 -9 29 -3Z','#dbab58',null)
         })
+        for(const {s,shoulder,elbow} of r.arms){
+            // The band is sewn across the shoulder, not hinged on the elbow.
+            const swing=rotate(v(elbow.x-shoulder.x,elbow.y-shoulder.y),-r.tilt)
+            const reach=ease(-13,20,-swing.y)
+            stamp(shoulder,r.tilt,()=>{
+                g.translate(0,3-14*reach)
+                path('M-8 6Q-4 3 1 4Q-4 5 -7 8Z','#ab7734',null)
+                path('M-5 -1Q2 -1 11 -5L11 -1Q2 3 -5 2.5Z',tape,null)
+            },s,1)
+        }
         g.restore()
+        stamp(r.core,r.tilt,()=>{
+            box(-12,11,24,12,3,'#93493b')
+            box(-11,12,22,4,1,'#b36049',null)
+            mark('M-3 19H3M0 16V22',tape,2)
+        })
     }
     function glove(){
         path('M-5 4Q-8 -5 -3 -6L3 -6Q7 -6 6 2Q5 8 -1 7Z',slate)
@@ -183,8 +212,9 @@ function brush(g){
     }
     function longGun(length){
         box(-4,-21,8,36,2,slate)
-        box(-3.8,-65,7.6,8,2,black)
-        box(-4.3,-61,8.6,2.6,.7,'#4f5958',null)
+        const lug=Math.min(65,length-8)
+        box(-3.8,-lug,7.6,8,2,black)
+        box(-4.3,4-lug,8.6,2.6,.7,'#4f5958',null)
         box(-3.1,1-length,6.2,length-17,1.4,black)
         box(-2.1,2-length,4.2,length-20,1,'#536063',null)
         box(-3,-length,6,3,.6,black,null)
@@ -225,8 +255,7 @@ function brush(g){
             gunLayer(metal)
         }
         if(r.pistolOut>0&&r.pistolOut<.3) pistol()
-        stamp(r.core,r.tilt,coat,1+r.breath,1)
-        for(const arm of r.arms) sleeve(arm)
+        suit(r)
         if(r.pistolOut>=.3){
             stamp(r.pistol,r.pa,()=>{
                 box(-6.6,-3,12.6,9,2.8,black)
@@ -252,7 +281,7 @@ function brush(g){
             box(2,-2,5,3,.4,amber,null)
         })
         if(r.cardHeld) stamp(r.arms[0].hand,r.yaw,card)
-        if(layer==='all') stamp(r.head,r.yaw,()=>hood(r.lampOut,r.lit))
+        if(layer==='all') stamp(r.head,r.yaw,()=>fitHood(r.size,r.lampOut,r.lit))
         if(rig){
             for(const arm of r.arms){
                 g.beginPath()

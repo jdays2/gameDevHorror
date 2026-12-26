@@ -31,6 +31,92 @@ public static class RecordPatrol
         public bool ConfirmationHeld => false;
     }
 
+    // Run in a new Play session on the authored MorgueRouteTest map.
+    public static async Task<string> Door()
+    {
+        if (!Application.isPlaying || SceneManager.GetActiveScene().name != "MorgueRouteTest")
+        {
+            throw new InvalidOperationException("Open MorgueRouteTest in Play mode.");
+        }
+
+        EditorWindow.GetWindow(typeof(Editor).Assembly.GetType("UnityEditor.GameView")).Focus();
+        var roots = SceneManager.GetActiveScene().GetRootGameObjects();
+        var player = roots.SelectMany(r => r.GetComponentsInChildren<PlayerLife2D>()).Single();
+        var door = roots.SelectMany(r => r.GetComponentsInChildren<Door2D>()).Single(d => d.name == "S-C0 - ordinary");
+        var target = player.GetComponent<PlayerInteraction>();
+        var weapon = player.GetComponent<PlayerWeapon2D>();
+        var motor = player.GetComponent<PlayerMotor2D>();
+        var light = player.GetComponent<Flashlight2D>();
+        var input = new Input();
+        var log = new List<string> { "frame,x,y,open,moving" };
+        float original = Time.captureDeltaTime;
+        Texture2D frame = null;
+        var folder = Directory.CreateDirectory("Temp/Task012Door");
+        try
+        {
+            Time.captureDeltaTime = .05f;
+            for (int i = 0; i < 80 && !weapon.IsOperational; i++)
+            {
+                await Awaitable.NextFrameAsync();
+            }
+            if (!weapon.IsOperational || door.IsOpen)
+            {
+                throw new InvalidOperationException("Need a fresh start with active input.");
+            }
+
+            motor.Construct(new PlayerMovementControllerFactory(input, new GameplayInputBlock()));
+            light.Acquire();
+            light.SetPower(true);
+            light.AimAt(door.InteractionPosition + Vector2.right * 12);
+            int width = Mathf.Min(Screen.width / 2 * 2, 2720);
+            int height = Mathf.Min(Screen.height / 2 * 2, 1440);
+            frame = new Texture2D(width, height, TextureFormat.RGB24, false);
+            var rect = new Rect((Screen.width - width) / 2, (Screen.height - height) / 2, width, height);
+            for (int i = 0; i < 84; i++)
+            {
+                if (i == 9 || i == 43)
+                {
+                    input.Movement = Vector2.right;
+                }
+                if (i == 27 || i == 72)
+                {
+                    input.Movement = Vector2.zero;
+                }
+                if (i == 35)
+                {
+                    target.RefreshTarget();
+                    if (target.CurrentDoor != door || !target.TryInteractCurrent())
+                    {
+                        throw new InvalidOperationException("S-C0 unavailable at " + player.transform.position);
+                    }
+                }
+
+                await Awaitable.EndOfFrameAsync();
+                frame.ReadPixels(rect, 0, 0, false);
+                File.WriteAllBytes(Path.Combine(folder.FullName, i.ToString("D4") + ".jpg"), frame.EncodeToJPG(94));
+                var point = player.transform.position;
+                log.Add(FormattableString.Invariant($"{i},{point.x:F3},{point.y:F3},{door.IsOpen},{door.IsMoving}"));
+            }
+
+            if (!door.IsOpen || player.transform.position.x < door.transform.position.x + 1)
+            {
+                throw new InvalidOperationException("Door passage not completed.");
+            }
+            File.WriteAllLines("Docs/Validation/PlayerIsometricTask012/Door.csv", log);
+            return "S-C0 " + door.transform.position + ", end " + player.transform.position + ", " + width + "x" + height;
+        }
+        finally
+        {
+            input.Movement = Vector2.zero;
+            Time.captureDeltaTime = original;
+            player.GetComponent<PlayerAim2D>().ClearScriptedTarget();
+            if (frame != null)
+            {
+                UnityEngine.Object.Destroy(frame);
+            }
+        }
+    }
+
     public static async Task<string> Record()
     {
         if (!Application.isPlaying)
