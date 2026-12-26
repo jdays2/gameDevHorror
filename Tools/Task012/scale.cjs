@@ -21,7 +21,7 @@ async function run(){
     try{
         const page=await browser.newPage()
         await page.setContent('<canvas width="1290" height="572"></canvas>')
-        const samples=['de428a7931','0ebbc474c9',null].map(sample)
+        const samples=['0ebbc474c9','084b147850',null].map(sample)
         const src='data:image/png;base64,'+fs.readFileSync('Assets/EmergencyShift/Art/Enemies/Stalker/PaleFlesh/walk-sheet.png').toString('base64')
         const result=await page.evaluate(async ({src,samples})=>{
             const enemy=new Image()
@@ -30,7 +30,7 @@ async function run(){
             const g=document.querySelector('canvas').getContext('2d')
             const ppu=115
             const widths=[]
-            const labels=['До увеличения','Прошлая версия','Сейчас']
+            const labels=['Широкий крой','До правки шага','Сейчас']
             g.textAlign='center'
             g.fillStyle='#121c20'
             g.fillRect(0,0,1290,572)

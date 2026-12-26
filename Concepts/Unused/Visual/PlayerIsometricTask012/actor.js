@@ -14,8 +14,8 @@ const rotate=(p,a)=>v(p.x*cos(a)-p.y*sin(a),p.y*cos(a)+p.x*sin(a))
 const lerp=(p,q,t)=>v(mix(p.x,q.x,t),mix(p.y,q.y,t))
 const dist=(a,b)=>Math.hypot(b.x-a.x,b.y-a.y)
 const local=(p,a,x,y)=>add(p,rotate(v(x,y),a))
-const ink='#1c2426',fabricGold='#c59543',shade='#906031',edge='#e7ba68'
-const amber='#e4aa46',rust='#a66b2c',tape='#dbd4b9'
+const ink='#1c2426',fabricGold='#cf8d32',shade='#906031',edge='#e7ba68'
+const amber='#eeb14a',rust='#a66b2c',tape='#dbd4b9'
 const slate='#3e494b',black='#272e31',steel='#778182'
 const stamps=new Map()
 function brush(g){
@@ -95,6 +95,7 @@ function brush(g){
         path('M-14 -4Q-10 -11 0 -11Q12 -11 14 -4L13 4Q10 12 0 13Q-14 13 -14 -4Z',amber,null)
         path('M-12 -2Q-10 -9 -2 -9L3 -9Q-7 -7 -12 -2Z','#f7cc78',null)
         mark('M-10 9Q0 14 10 9','#bb8034',1.1)
+        path('M-13 2Q-8 6 -1 4L8 2Q1 8 -7 7Z','#f3be60',null)
         if(mounted){
             mark('M-14 -3Q-1 -12 14 -3',black,4)
             box(-3,-15,6,8,1,slate)
@@ -102,14 +103,17 @@ function brush(g){
             if(on) stamp(v(0,-18),0,lens)
         }
     }
+    function hoodScale(size){
+        return (.73+.63*(size-1))/size
+    }
     function fitHood(size,mounted,on){
-        const scale=(1+.7*(size-1))/size
+        const scale=hoodScale(size)
         stamp(v(0,18*scale-18/size),0,()=>hood(mounted,on),scale,scale)
     }
     function accessory(name,size=1){
         if(name==='Hood'||name==='HoodMounted') fitHood(size,name==='HoodMounted',false)
         if(name==='Lens'){
-            const scale=(1+.7*(size-1))/size
+            const scale=hoodScale(size)
             stamp(v(),0,lens,scale,scale)
         }
         if(name==='HeadlampPickup'){
@@ -144,15 +148,15 @@ function brush(g){
         },1+r.breath,1)
         for(const {s,shoulder,elbow} of r.arms){
             const back=local(r.core,r.tilt,s*11,5)
-            taper(back,shoulder,9,7.9)
-            taper(shoulder,elbow,7.9,5.9)
+            taper(back,shoulder,9,6.65)
+            taper(shoulder,elbow,6.65,5.25)
         }
     }
     function suit(r){
-        for(const {hand,gloveAngle,s} of r.arms) stamp(hand,gloveAngle,glove,-s,1)
+        for(const {hand,gloveAngle,s} of r.arms) stamp(hand,gloveAngle,glove,-s*.81,.85)
         g.beginPath()
         shoulders(r)
-        for(const {elbow,wrist} of r.arms) taper(elbow,wrist,5.9,4.9)
+        for(const {elbow,wrist} of r.arms) taper(elbow,wrist,5.25,4.1)
         g.lineWidth=2
         g.strokeStyle=ink
         g.stroke()
@@ -160,7 +164,7 @@ function brush(g){
         g.fill()
         for(const {elbow,wrist,gloveAngle} of r.arms){
             if(dist(elbow,wrist)>11) stroke(elbow,lerp(elbow,wrist,.81),7,'#bb853a')
-            stamp(wrist,gloveAngle,()=>box(-5.3,-1,10.6,4,1.5,black,null))
+            stamp(wrist,gloveAngle,()=>box(-4.5,-1,9,3.2,1,black,null))
         }
         // Return swing: the shoulder cloth hides both the cuff and the glove.
         g.beginPath()
@@ -179,21 +183,35 @@ function brush(g){
             const reach=ease(-12,18,-swing.y)
             const crest=lerp(shoulder,elbow,.61)
             g.beginPath()
-            taper(shoulder,crest,7.9,5.6)
+            taper(shoulder,crest,6.65,4.8)
             g.fillStyle=fabricGold
             g.fill()
             stamp(shoulder,r.tilt,()=>{
-                path('M-7 -2 Q-3 -11 5 -6 Q-1 -6 -7 2Z','#e0ae58',null)
+                path('M-6 -2 Q-3 -9 5 -5 Q-1 -6 -6 2Z','#efb656',null)
                 path('M-7 1 Q-4 7 1 10 L-4 11 Q-7 7 -7 1Z','#a26930',null)
-                g.translate(0,4-14*reach)
-                path('M-4 -1 Q1 -2 9 -6 L10 -2 Q4 1 -3 2Z',tape,null)
+                g.translate(0,2-10*reach)
+                path('M-6 -1 Q1 -1 8 -4 L8 -1.5 Q2 1.6 -6 1.5Z',tape,null)
             },s,1)
         }
         g.restore()
+        if(r.fabricOnly) return
         stamp(r.core,r.tilt,()=>{
-            box(-11.5,13,23,13,3,'#93493b')
-            box(-10,14,20,4,1,'#b36049',null)
-            mark('M-2.65 21.6H2.65M0 19V24.2',tape,1.8)
+            // Harness and a compact breathing unit sit behind the hood.
+            for(const side of [-1,1]){
+                stamp(v(),0,()=>{
+                    path('M10 -7 Q14 -10 17 -7 L18 4 Q17 11 12 15 L7 12 Q14 3 10 -7Z','#453f33',ink,.8)
+                    mark('M15 -6 Q17 3 11 11','#716145',1.6)
+                    box(12,1,6,3.6,.9,'#41494a',ink,.8)
+                    mark('M13 2L17 2','#a6ae9c',1)
+                },side,1)
+            }
+            path('M-16 7 Q0 3 16 7 L15 16 Q12 22 0 22 Q-14 22 -16 15Z','#303739')
+            box(-13,10,26,10,3,'#49504c',ink,.9)
+            mark('M-11 11H10','#737769',1.3)
+            for(const side of [-1,1]) box(side*9-1.4,10,2.8,10,.6,black,null)
+            box(-6.8,10,13.6,10,2,'#944736',ink,.8)
+            mark('M-5 11.5H5','#c36a47',1.2)
+            mark('M-2.3 15.8H2.3M0 13.6V18',tape,1.6)
         })
     }
     function glove(){
@@ -229,7 +247,7 @@ function brush(g){
         g.lineCap='round'
         g.lineJoin='round'
         for(const {s,pos,rot,lift} of layer==='body'?[]:r.feet){
-            const hip=v(s*8,0)
+            const hip=v(s*6.4,0)
             const knee=lerp(hip,pos,.48)
             knee.x+=s*(1.3+lift*3)
             knee.y-=lift*4
@@ -237,7 +255,7 @@ function brush(g){
             stroke(knee,pos,11,ink)
             stroke(hip,knee,10,black)
             stroke(knee,pos,9,black)
-            stamp(pos,rot+s*(.10+2.22*r.fall),boot,.8,.66-.16*lift)
+            stamp(pos,rot+s*(.10+2.22*r.fall),boot,.66,.53-.17*lift)
         }
         if(layer==='legs') return
         if(r.fall>.01) stroke(v(),r.core,32,shade)

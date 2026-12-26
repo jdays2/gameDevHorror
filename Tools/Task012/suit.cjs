@@ -11,7 +11,7 @@ async function run(){
         await page.setContent('<canvas width="760" height="432"></canvas>')
         for(const version of ['before','after']){
             const code=['actor.js','motion.js'].map(file=>version==='after'?fs.readFileSync(root+file,'utf8'):
-                execFileSync('git',['show','0ebbc474c9:'+root+file],{encoding:'utf8'})).join('\n')
+                execFileSync('git',['show','084b147850:'+root+file],{encoding:'utf8'})).join('\n')
             await page.addScriptTag({content:'(()=>{'+code+'\nwindow.'+version+'={brush,pose,local}})()'})
         }
         const summary=await page.evaluate(()=>{
@@ -33,7 +33,7 @@ async function run(){
                             g.translate(210,210)
                             g.scale(4,4)
                             // Sample the fabric alone before weapon occlusion.
-                            const fabric={...r,pistolOut:0,longOut:0,cardHeld:false,shell:false,mag:0}
+                            const fabric={...r,fabricOnly:true,pistolOut:0,longOut:0,cardHeld:false,shell:false,mag:0}
                             pen.paint(fabric,false,'body')
                             for(const s of [-1,1]){
                                 const p=local(r.core,r.tilt,s*20,1)
@@ -92,15 +92,34 @@ async function run(){
                 g.font='14px Arial'
                 g.fillStyle='#e0e6e3'
                 g.fillText(title,380,34)
+                const turnAt=time=>{
+                    const u=Math.max(0,Math.min(1,(time-.85)/1.95))
+                    return Math.PI*u*u*(3-2*u)
+                }
+                // An identical curved path for both actors, independent of sleeve length.
+                let dx=0,dy=0
+                for(let j=0;j<n;j++){
+                    const time=(j+.5)/30
+                    const speed=3*Math.max(0,Math.min(1,(time-.6)/.45,(3.3-time)/.45))
+                    dx+=Math.sin(turnAt(time))*speed
+                    dy-=Math.cos(turnAt(time))*speed
+                }
                 for(const i of [0,1]){
                     const {brush,pose}=i?window.after:window.before
                     const r=pose(id,gear,(t-start)*rate,0,0,true)
                     const raised=r.longOut
                     const scale=(2.76-.4*raised)*r.size
                     g.save()
+                    g.beginPath()
+                    g.rect(1+i*380,54,378,378)
+                    g.clip()
+                    g.fillStyle='#1e292c'
+                    for(let k=-2;k<=2;k++){
+                        g.fillRect(190+380*i+128*k-dx%128,54,2,378)
+                        g.fillRect(380*i,241+128*k-dy%128,380,2)
+                    }
                     g.translate(190+i*380,240-62*r.pistolOut-99*raised)
-                    const turn=Math.max(0,Math.min(1,(t-.85)/1.95))
-                    g.rotate(Math.PI*turn*turn*(3-2*turn))
+                    g.rotate(turnAt(t))
                     g.scale(scale,scale)
                     brush(g).paint(r)
                     g.restore()

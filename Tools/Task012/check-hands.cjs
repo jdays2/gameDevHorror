@@ -8,7 +8,7 @@ module.exports=async function checkHands(page,dir,val){
     // The left strap and glove share a dye. Render a control with just the gloves
     // omitted and compare actual pixels instead of classifying by colour.
     const source=fs.readFileSync(path.join(dir,'actor.js'),'utf8')
-    const bare=source.replace('stamp(hand,gloveAngle,glove,-s,1)','')
+    const bare=source.replace(/stamp\(hand,gloveAngle,glove,[^)]+\)/,'{}')
     if(bare===source) throw Error('No glove drawing found for control')
     await page.addScriptTag({content:'(()=>{'+bare+'\nwindow.bareSleeves=brush})()'})
     const running=clips.filter(c=>['walk','run','search','start','stop'].includes(c.action)&&c.gear<2)

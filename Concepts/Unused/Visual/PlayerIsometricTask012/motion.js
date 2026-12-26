@@ -36,7 +36,7 @@ function duration(id,e){
     return actions[id][1]
 }
 // Hand-keyed step accents at heel strike, loading, passing and push-off.
-const strideLength=29
+const strideLength=20
 function keys(u,values){
     const f=clamp(u)*(values.length-1)
     const i=Math.floor(f)
@@ -44,11 +44,11 @@ function keys(u,values){
 }
 function gait(phase,t,d){
     const running=phase==='run'
-    const a=PI*d/4, dir=v(sin(a),-cos(a)), step=running?38:strideLength
+    const a=PI*d/4, dir=v(sin(a),-cos(a)), step=running?32:strideLength
     let travel=0,weight=0,sway=0,opposition=0,drop=0
     const feet=[]
     for(const s of [-1,1]){
-        const base=v(s*8,s*(1+6*Math.abs(dir.x)))
+        const base=v(s*6.4,s*(.6+4*Math.abs(dir.x)))
         let lift=0,f=0,rot=0
         if(phase==='walk'||running){
             const u=t/(running?.3:stepSeconds)
@@ -85,7 +85,7 @@ function gait(phase,t,d){
             rot=PI*.5*ease(0,1,u)
             lift=sin(PI*u)**2
         }
-        const pos=add(rotate(base,phase==='turn'?rot:0),v(f*dir.x+s*2.5*lift,f*dir.y))
+        const pos=add(rotate(base,phase==='turn'?rot:0),v(f*dir.x+s*1.5*lift,f*dir.y))
         feet.push({s,pos,lift,rot})
     }
     return {feet,world:v(dir.x*travel,dir.y*travel),sway,weight,opposition:opposition*dir.y*-1,drop}
@@ -184,8 +184,8 @@ function pose(id,e,t,d=0,bearing=0,game=false,size=game?worldSize:1){
     const gaitPose=gait(phase,time,d)
     const {feet,world,weight}=gaitPose
     const fast=phase==='run'
-    const sway=gaitPose.sway*(fast?1:.64)
-    const opposition=gaitPose.opposition*(fast?.84:.63)
+    const sway=gaitPose.sway*(fast?1:.57)
+    const opposition=gaitPose.opposition*(fast?.84:.66)
     const drop=gaitPose.drop*(fast?1:.34)
     world.y-=worldOffset*100
     for(const f of feet){
@@ -195,9 +195,9 @@ function pose(id,e,t,d=0,bearing=0,game=false,size=game?worldSize:1){
     const recoil=keys(recoilTime/(shot?.40:.30),shot?[0,1,.89,.55,.2,-.1,-.07,-.02,0]:[0,1,.58,.04,-.13,-.05,0])
     const shoulderKick=keys((recoilTime-.032)/.41,[0,.8,1,.48,.14,-.08,0])
     const yaw=heading+.29*fall
-    const tilt=yaw-.16*opposition-.06*sway+.13*shoulderKick+.17*hit-.09*pulse(.25,.6,.7,1.06,magTime)
+    const tilt=yaw+.042*(1-Math.max(pistolOut,longOut))-(.20-.105*Math.max(pistolOut,longOut))*opposition-.045*sway+.13*shoulderKick+.17*hit-.09*pulse(.25,.6,.7,1.06,magTime)
     const breath=(.023-.014*weight)*sin(clock)
-    const core=v(-2.7*sway,-(fast?5:1.5)*weight-13*down+6*hit-37*fall+sin(clock)*(2.15-1.4*weight)+drop*2.6+shoulderKick*(shot?7:3))
+    const core=v(-1.75*sway,-(fast?3:.8)*weight-13*down+6*hit-37*fall+sin(clock)*(1.1-.85*weight)+drop*1.55+shoulderKick*(shot?7:3))
     const at=(x,y)=>local(core,yaw,x,y)
     const head=lerp(v(),at(0,-7),ease(0,.3,fall))
     const mag=pulse(.2,.36,.98,1.17,magTime)
@@ -229,11 +229,11 @@ function pose(id,e,t,d=0,bearing=0,game=false,size=game?worldSize:1){
     const cardHeld=id==='take'&&t>=.84&&t<1.6
     const arms=[]
     for(const s of [-1,1]){
-        const shoulder=local(core,tilt,s*20.6,-1.6)
-        const swing=s*(opposition+.16*sway)
+        const shoulder=local(core,tilt,s*20.7,-2.6-.65*s)
+        const swing=s*(opposition+.29*sway)
         // In plan view, relaxed arms hang below the shoulders. Only travel reveals the hands.
         const activity=Math.abs(swing)
-        const empty=at(s*(22.5+activity+8*fall),-(fast?20:15)*swing+12*fall)
+        const empty=at(s*(20.4+activity+8*fall),-2-1.55*s-(fast?20:16)*swing+12*fall)
         let hand=empty
         if(s===1){
             hand=lerp(hand,pistol,ease(0,.18,pistolOut))
@@ -256,11 +256,11 @@ function pose(id,e,t,d=0,bearing=0,game=false,size=game?worldSize:1){
         }
         const bend=clamp(1-dist(hand,shoulder)/77)
         const inUse=ease(0,14,dist(hand,empty))
-        const freeElbow=at(s*(22.4+2*activity),8.9-9*swing)
+        const freeElbow=at(s*(22.5+1.45*activity),6.5-8.8*swing-1.3*s)
         const support=longOut*(1-reach)*(1-fall)
         const steady=Math.max(pistolOut,longOut)*(1-reach)*(1-fall)
         const curved=local(lerp(shoulder,hand,.48),yaw,s*(5+6*bend+(s<0?3*support:0)),4+7*bend+2*support)
-        const hinge=at(s*(22.5+1.5*support),s<0?-17-4*support:-11+3*support)
+        const hinge=at(s*(21+1.8*support),s<0?-19-4*support:-12+4*support)
         const bent=lerp(curved,hinge,steady*ease(9,28,-(hand.y-core.y)*cos(yaw)+(hand.x-core.x)*sin(yaw))*.83)
         const elbow=lerp(freeElbow,bent,Math.max(inUse,fall))
         const reachLength=dist(hand,elbow)
