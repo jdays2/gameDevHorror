@@ -57,6 +57,7 @@ public static class Dream
         string id = design+(beam ? "-beam" : "-chase");
         try
         {
+            var tint = new MaterialPropertyBlock();
             driver.SpriteSet?.Validate();
             if (impact)
             {
@@ -94,6 +95,16 @@ public static class Dream
                     }
                     await Awaitable.EndOfFrameAsync();
 
+                    if (design == "SleepAfter" && spr.enabled)
+                    {
+                        spr.GetPropertyBlock(tint);
+                        bool mapped = tint.GetVector("_CleanMirror").w > 0;
+                        bool folded = spr.sprite.name.StartsWith("Fold") || spr.sprite.name.StartsWith("Bridge");
+                        if (mapped != folded)
+                        {
+                            throw new InvalidOperationException($"Blood projection at {i} on {spr.sprite.name}");
+                        }
+                    }
                     var prior = RenderTexture.active;
                     cam.targetTexture = rt;
                     cam.Render();

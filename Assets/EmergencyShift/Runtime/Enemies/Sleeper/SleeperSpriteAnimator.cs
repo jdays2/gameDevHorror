@@ -9,6 +9,25 @@ namespace EmergencyShift
     {
         [SerializeField] private StalkerSpriteSet spriteSet;
         [SerializeField] private CreatureAttackSpriteSet attackSpriteSet;
+        [SerializeField] private ClawMarks[] clawMarks = System.Array.Empty<ClawMarks>();
+
+        // Top-left atlas pixels. Each axis runs from a joint to its claw tip.
+        [System.Serializable]
+        private struct ClawMarks
+        {
+            public Sprite pose;
+            public Vector4 front;
+            public Vector4 middle;
+            public Vector4 rear;
+            public Vector4 mirror;
+        }
+
+        private static readonly int Front = Shader.PropertyToID("_FrontClaw");
+        private static readonly int Middle = Shader.PropertyToID("_MiddleClaw");
+        private static readonly int Rear = Shader.PropertyToID("_RearClaw");
+        private static readonly int Mirror = Shader.PropertyToID("_CleanMirror");
+        private MaterialPropertyBlock colours;
+        private Sprite markedPose;
         private readonly CreatureAttackSpritePlayback attackPlayback = new CreatureAttackSpritePlayback();
         private Sleeper2D behaviour;
         private bool hasDisplayedBodyFold;
@@ -95,6 +114,49 @@ namespace EmergencyShift
             frame = spriteSet.FrameIndex(phase - wakingPhase, DisplayedBodyFold);
             sprite = spriteSet.Frame(frame);
             return true;
+        }
+
+        protected override void LateUpdate()
+        {
+            base.LateUpdate();
+            if (BodyRenderer == null || spriteSet == null)
+            {
+                return;
+            }
+
+            Sprite current = BodyRenderer.sprite;
+            if (current == markedPose)
+            {
+                return;
+            }
+            // A bite can interrupt a fold. Match the actual sprite so no folded
+            // markings are ever applied to a bite, an ordinary step or a corpse.
+            if (DisplayedBodyFold > 0)
+            {
+                foreach (ClawMarks marks in clawMarks)
+                {
+                    if (current != marks.pose)
+                    {
+                        continue;
+                    }
+                    colours ??= new MaterialPropertyBlock();
+                    BodyRenderer.GetPropertyBlock(colours);
+                    colours.SetVector(Front, marks.front);
+                    colours.SetVector(Middle, marks.middle);
+                    colours.SetVector(Rear, marks.rear);
+                    colours.SetVector(Mirror, marks.mirror);
+                    BodyRenderer.SetPropertyBlock(colours);
+                    markedPose = current;
+                    return;
+                }
+            }
+            if (markedPose != null)
+            {
+                BodyRenderer.GetPropertyBlock(colours);
+                colours.SetVector(Mirror, Vector4.zero);
+                BodyRenderer.SetPropertyBlock(colours);
+                markedPose = null;
+            }
         }
 
         protected override Vector2 EyePoseOffset(int frame)

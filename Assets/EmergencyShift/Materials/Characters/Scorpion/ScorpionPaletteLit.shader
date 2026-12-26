@@ -52,17 +52,22 @@ Shader "EmergencyShift/Scorpion Palette Lit"
                 float2 dy = ddy(uv);
                 float2 width = dx * _MainTex_TexelSize.zw;
                 float area = dot(width, width);
-                if (_ShellDetail <= 0 || area <= 1)
+                half4 pixel = half4(0, 0, 0, 0);
+                if (_ShellDetail > 0 && area > 1)
                 {
-                    return SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, uv);
+                    float span = .24 * saturate(area - 1);
+                    float2 a = (dx + dy) * span;
+                    float2 b = (dx - dy) * span;
+                    pixel = .25h * (SAMPLE_TEXTURE2D_GRAD(_MainTex, sampler_MainTex, uv + a, dx, dy)
+                                  + SAMPLE_TEXTURE2D_GRAD(_MainTex, sampler_MainTex, uv - a, dx, dy)
+                                  + SAMPLE_TEXTURE2D_GRAD(_MainTex, sampler_MainTex, uv + b, dx, dy)
+                                  + SAMPLE_TEXTURE2D_GRAD(_MainTex, sampler_MainTex, uv - b, dx, dy));
                 }
-                float span = .24 * saturate(area - 1);
-                float2 a = (dx + dy) * span;
-                float2 b = (dx - dy) * span;
-                return .25h * (SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, uv + a)
-                             + SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, uv - a)
-                             + SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, uv + b)
-                             + SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, uv - b));
+                else
+                {
+                    pixel = SAMPLE_TEXTURE2D_GRAD(_MainTex, sampler_MainTex, uv, dx, dy);
+                }
+                return pixel;
             }
 
             half4 PaletteFragment(Varyings input) : SV_Target

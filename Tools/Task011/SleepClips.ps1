@@ -24,3 +24,15 @@ foreach($id in 'SleepBefore-beam','SleepAfter-beam','SleepAfter-hurt','Twins') {
     Copy-Item "$dir/$id.csv" $output
 }
 & $ffmpeg @common -i "$output/Twins.mp4" -vf "select=eq(n\,26)" -frames:v 1 "$output/Twins.png"
+
+# OldInk is the same Dream.After capture with the previous material.
+if(Test-Path "$dir/OldInk.rgb") {
+    node "Tools/Task011/compare.cjs" --blood
+    if($LASTEXITCODE){throw "blood frames"}
+    $filter='scale=1152:576:flags=lanczos,pad=1152:704:0:72:0x14161b,drawbox=x=575:y=72:w=2:h=576:c=0x14161b:t=fill,'+(New-Title 'ДО' 288 24 22 'c7cad3')+','+(New-Title 'ПОСЛЕ' 864 24 22 'a8e7cd')
+    $filter+=','+(New-Title 'Пятна крови при пробуждении   ·   скорость игры' 576 663 21)+":enable='lt(n,165)'"
+    $filter+=','+(New-Title 'Пятна крови при пробуждении   ·   замедлено в 6 раз' 576 663 21)+":enable='gte(n,165)'"
+    & $ffmpeg @common -f rawvideo -pix_fmt rgb24 -s:v 768x384 -framerate 60 -i "$dir/blood.rgb" -vf $filter @mp4 "$output/Blood.mp4"
+    if($LASTEXITCODE){throw "blood comparison"}
+    & $ffmpeg @common -i "$output/Blood.mp4" -vf "select=eq(n\,103)" -frames:v 1 "$output/Blood.png"
+}

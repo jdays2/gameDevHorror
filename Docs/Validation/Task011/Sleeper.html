@@ -7,12 +7,13 @@ input{width:100%;accent-color:#a8e7cd}output{font-variant-numeric:tabular-nums;c
 </style>
 <header><h1>Спящий · Свет и движение</h1><a href="Pair.html">Сравнить со Сталкером</a><small>MorgueRouteTest　/　Unity　/　60 кадров/с</small></header>
 <div class="row" id="nav"></div>
-<video playsinline muted autoplay loop preload="auto" poster="Twins.png"></video>
+<video playsinline muted autoplay loop preload="auto" poster="Blood.png"></video>
 <div class="row" id="marks"></div>
 <div class="row" id="tools"><button id="pause">Пауза</button><button id="back">−1 кадр</button><button id="next">+1 кадр</button><select aria-label="Скорость"><option value="1">1×</option><option value=".5">0,5×</option><option value=".25">0,25×</option></select><output></output><a id="anchor">Открыть MP4</a></div>
 <input type="range" min="0" value="0" aria-label="Кадр"><p id="note"></p>
 <script>
 const $=s=>document.querySelector(s), film=$('video'),bar=$('input'),list=[
+['Пятна крови','Blood','Левый верхний коготь в кадре — задний со стороны Спящего. Сравните пятно на нём во сне и при подъёме. На первом шаге посмотрите на суставы и кожу вокруг глаза.',{'Сон':0,'Свет':30,'Медленно':165,'До смены позы':285,'После смены':291,'Раскрытие':309,'Начало шага':315,'Погоня':441}],
 ['Вместе в игре','Twins','Верхний — Сталкер, нижний — Спящий. Оба уже заметили игрока. На них падает один и тот же свет. У каждого своя скорость погони.',{'Старт':0,'Шаг':26,'Погоня':68,'Замах':89,'Укус':129}],
 ['До и после','Sleeper','Обе записи из Unity. Слева старые позы, справа те же позы и шаг, что у Сталкера, в холодной палитре. После броска повтор с замедлением в четыре раза.',{'Сон':0,'Свет':30,'Подъём':69,'Первый шаг':124,'Бросок':209,'Медленно':350}],
 ['Новая версия','SleepAfter-beam','Полный кадр камеры. На 30-м кадре включён фонарь, затем игрок отходит. Спящий сохраняет цель после выключения света.',{'Подъём':69,'Шаг':124,'Замах':209,'Укус':243,'Возврат':273}],
@@ -22,7 +23,7 @@ function button(parent,label,action){const b=document.createElement('button');b.
 function frame(){return Math.floor(film.currentTime*60+.001)}
 function step(v){film.pause();film.currentTime=(Math.min(+bar.max,Math.max(0,v))+.1)/60}
 function openClip(i){
- let [,name,caption,marks]=list[i];film.src=name+'.mp4';film.poster=i===0?'Twins.png':'';film.playbackRate=+$('select').value;$('#anchor').href=film.src;
+ let [,name,caption,marks]=list[i];film.src=name+'.mp4';film.poster=['Blood','Twins','Sleeper'].includes(name)?name+'.png':'';film.playbackRate=+$('select').value;$('#anchor').href=film.src;
  $('#note').textContent=caption;$('#marks').replaceChildren();for(let [title,f] of Object.entries(marks))button('#marks',title,()=>step(f));
  [...$('#nav').children].forEach((b,j)=>b.setAttribute('aria-pressed',i===j));film.play().catch(()=>{});
 }

@@ -81,6 +81,7 @@ namespace EmergencyShift
         protected virtual void ResetDisplayedBodyPosture()
         {
         }
+        protected SpriteRenderer BodyRenderer => bodyRenderer;
         protected EnemyPresentationSource2D Presentation => presentation;
         protected virtual float LocomotionStrideScale => 1;
         protected virtual float BodyFoldTarget
