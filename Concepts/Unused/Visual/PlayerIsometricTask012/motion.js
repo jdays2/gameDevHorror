@@ -192,8 +192,8 @@ function pose(id,e,t,d=0,bearing=0,game=false){
     const shot=longOut>.5
     const recoil=keys(recoilTime/(shot?.40:.30),shot?[0,1,.89,.55,.2,-.1,-.07,-.02,0]:[0,1,.58,.04,-.13,-.05,0])
     const shoulderKick=keys((recoilTime-.032)/.41,[0,.8,1,.48,.14,-.08,0])
-    const yaw=heading+.17*hit+.29*fall
-    const tilt=yaw-.16*opposition-.06*sway+.13*shoulderKick
+    const yaw=heading+.29*fall
+    const tilt=yaw-.16*opposition-.06*sway+.13*shoulderKick+.17*hit-.09*pulse(.25,.6,.7,1.06,magTime)
     const breath=(.023-.014*weight)*sin(clock)
     const core=v(-2.7*sway,-(fast?5:1.5)*weight-13*down+6*hit-37*fall+sin(clock)*(2.15-1.4*weight)+drop*2.6+shoulderKick*(shot?7:3))
     const at=(x,y)=>local(core,yaw,x,y)
@@ -203,25 +203,23 @@ function pose(id,e,t,d=0,bearing=0,game=false){
     const cancel=(id==='interrupt'||id==='demo')&&loadTime>=.8&&loadTime<1.4&&t<12.6
     const insert=cancel?pulse(0,.22,.24,.6,load):pulse(0,.18,.57,.8,load)
     const rack=24-8*keys((pumpTime-.16)/.69,[0,.02,.28,.79,1,1,.92,.66,.17,-.04,0])
-    const brace=1-aiming+.45*hit+.8*reach+.58*fall
-    // Player.prefab keeps the authoritative muzzle at (0.16, 0.63), scaled with the held weapon.
-    const shortGrip=v(16,-29)
-    const longGrip=v(18.4,-24)
+    // Anchor both bores in the aim frame. Shoulders can breathe without dragging the sights.
+    const brace=1-aiming+.45*hit+.55*reach
+    const mount=(x,y)=>local(lerp(v(),core,fall),yaw,x,y)
     const barrelLength=89.4
-    const pistol=lerp(at(19,10),at(shortGrip.x+19*brace,shortGrip.y+26*brace+20*mag+14*recoil),pistolOut)
-    const gun=lerp(at(0,9),at(longGrip.x+8*brace,longGrip.y+10*brace+11*recoil+33*fall),longOut)
-    const pa=yaw+1.13*(1-pistolOut)+.54*mag+.78*brace*pistolOut
-    const ga=yaw-1.57*(1-longOut)+.38*insert+(.48*brace+.91*fall)*longOut
-    const arc=sin(PI*longOut)
-    gun.x-=28*arc*cos(yaw)
-    gun.y-=28*arc*sin(yaw)
-    const fore=local(gun,ga,-2,-rack)
+    const pistol=lerp(at(22,9),mount(16,-33+9*brace+8*mag+8*recoil+21*fall),pistolOut)
+    const gun=lerp(at(21,9),mount(18.4,-24+7*brace+6*insert+8*recoil+24*fall),longOut)
+    const pa=yaw+.63*fall
+    const ga=yaw+1.14*fall
+    const pistolScale=.12+.88*pistolOut
+    const gunScale=.065+.935*longOut
+    const fore=local(gun,ga,-2,-rack*gunScale)
     const pocket=at(-25,2)
     const port=local(gun,ga,-7,-14)
     // The lens shares the aim pivot and 0.18 world-unit offset of Flashlight beam.
     const light=local(head,yaw,0,-18)
     const touch=toggle?pulse(0,.18,.3,.48,t):['draw','tuck'].includes(id)?pulse(.02,.32,.47,.79,t):0
-    const muzzle=shot?local(gun,ga,0,-barrelLength):local(pistol,pa,0,-34)
+    const muzzle=shot?local(gun,ga,0,-barrelLength*gunScale):local(pistol,pa,0,-30*pistolScale)
     const cardPos=rotate(v(-22,-39),heading)
     const panelPos=rotate(v(-23,-41),heading)
     const cardHeld=id==='take'&&t>=.84&&t<1.6
@@ -235,12 +233,14 @@ function pose(id,e,t,d=0,bearing=0,game=false){
         let hand=empty
         if(s===1){
             hand=lerp(hand,pistol,ease(0,.18,pistolOut))
-            hand=lerp(hand,gun,ease(.44,.8,longOut))
+            hand=lerp(hand,gun,ease(0,.18,longOut))
         }else{
-            hand=lerp(hand,local(pistol,pa,-8,1),ease(.55,1,pistolOut))
-            hand=lerp(hand,lerp(gun,fore,ease(.4,.89,longOut)),ease(0,.25,longOut))
-            const magHand=lerp(local(pistol,pa,-6,8),pocket,pulse(.32,.6,.76,1.06,magTime))
-            hand=lerp(hand,magHand,pulse(.05,.25,1.05,1.34,magTime))
+            hand=lerp(hand,local(pistol,pa,-8,1),ease(.25,.92,pistolOut))
+            hand=lerp(hand,fore,ease(.17,.84,longOut))
+            const exchange=pulse(.22,.56,.74,1.1,magTime)
+            const magHand=lerp(local(pistol,pa,-5,4),pocket,exchange)
+            const sweep=sin(PI*exchange)
+            hand=lerp(hand,local(magHand,yaw,-8*sweep,-16*sweep),pulse(.04,.21,1.12,1.35,magTime))
             let shellHand=lerp(pocket,port,ease(.18,.55,load))
             if(cancel) shellHand=pocket
             else shellHand=local(shellHand,yaw,-10*sin(PI*ease(.18,.55,load)),-13*sin(PI*ease(.18,.55,load)))
@@ -254,16 +254,19 @@ function pose(id,e,t,d=0,bearing=0,game=false){
         const inUse=ease(0,14,dist(hand,empty))
         const freeElbow=at(s*(24+2*activity),6.5-8*swing)
         const support=longOut*(1-reach)*(1-fall)
-        const bent=local(lerp(shoulder,hand,.48),yaw,s*(5+6*bend+(s<0?3*support:0)),4+7*bend+2*support)
+        const steady=Math.max(pistolOut,longOut)*(1-reach)*(1-fall)
+        const curved=local(lerp(shoulder,hand,.48),yaw,s*(5+6*bend+(s<0?3*support:0)),4+7*bend+2*support)
+        const hinge=at(s*(23.5+1.5*support),s<0?-17-4*support:-11+3*support)
+        const bent=lerp(curved,hinge,steady*ease(9,28,-(hand.y-core.y)*cos(yaw)+(hand.x-core.x)*sin(yaw))*.83)
         const elbow=lerp(freeElbow,bent,Math.max(inUse,fall))
         const reachLength=dist(hand,elbow)
         const wrist=lerp(hand,elbow,Math.min(.65,6/Math.max(1,reachLength)))
         const gloveAngle=Math.atan2(hand.x-elbow.x,elbow.y-hand.y)
         arms.push({s,shoulder,elbow,wrist,hand,gloveAngle})
     }
-    const shell=!cancel&&load>.17&&load<.55
+    const shell=!cancel&&load>.24&&load<.55
     const flash=recoilTime>=0&&recoilTime<.084
     const armed=Math.max(pistolOut,longOut)
     return {feet,world,label,yaw,tilt,lampOut,breath,core,head,arms,hit,fall,pistol,gun,pa,ga,pistolOut,longOut,
-        barrelLength,light,lit,muzzle,flash,shot,recoil,mag,shell,fore,rack,insert,cardHeld,cardPos,panelPos,armed}
+        barrelLength,pistolScale,gunScale,light,lit,muzzle,flash,shot,recoil,mag:mag*(1-pulse(.48,.54,.74,.79,magTime)),shell,fore,rack,insert,cardHeld,cardPos,panelPos,armed}
 }

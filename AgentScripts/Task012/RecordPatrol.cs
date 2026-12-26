@@ -87,6 +87,7 @@ public static class RecordPatrol
             int firstStep = feet.StepsPlayed;
             int shots = weapon.ShotsFired;
             float worstTwist = 0;
+            float worstBore = 0;
             for (int frame = 0; frame < 234; frame++)
             {
                 if (frame == 12)
@@ -166,7 +167,9 @@ public static class RecordPatrol
 
                 if (frame == 99 || frame == 174 || frame == 206)
                 {
-                    if (Vector2.Angle(upper.transform.up, muzzle.parent.up) > .1f)
+                    float bore = Vector2.Angle(upper.transform.up, weapon.LastShotDirection);
+                    worstBore = Mathf.Max(worstBore, bore);
+                    if (bore > .1f || Vector2.Angle(upper.transform.up, muzzle.parent.up) > .1f)
                     {
                         throw new InvalidOperationException("Wrong shot bearing at " + frame);
                     }
@@ -189,7 +192,7 @@ public static class RecordPatrol
 
             File.WriteAllLines("Docs/Validation/PlayerIsometricTask012/Play.csv", log);
             return scene.name + " " + width + "x" + height + " shots " + (weapon.ShotsFired - shots) +
-                " steps " + (feet.StepsPlayed - firstStep) + " muzzle delta " + worst + " max twist " + worstTwist;
+                " steps " + (feet.StepsPlayed - firstStep) + " muzzle delta " + worst + " max twist " + worstTwist + " shot direction error " + worstBore;
         }
         finally
         {

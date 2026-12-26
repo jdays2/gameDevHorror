@@ -39,6 +39,11 @@
                             report.wristError=Math.max(report.wristError,Math.abs(dist(hand,wrist)-Math.min(6,.65*dist(hand,elbow))))
                         }
                     }
+                    if(k!=='death'){
+                        if(p.pistolOut>0) report.beamError=Math.max(report.beamError,Math.abs(p.pa-p.yaw))
+                        if(p.longOut>0) report.beamError=Math.max(report.beamError,Math.abs(p.ga-p.yaw))
+                        if(p.longOut*p.pistolOut>0) throw Error('Overlapping weapons')
+                    }
                     if(!first) first=p
                     if(prev){
                         const jump=compare(p,prev)

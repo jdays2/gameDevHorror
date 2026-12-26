@@ -147,6 +147,10 @@ function brush(g){
         }
         fabric(1,ink)
         fabric(0,'#b58339')
+        if(dist(b,c)>11){
+            const along=lerp(b,c,.81)
+            stroke(b,along,7,'#bf9043')
+        }
         stamp(c,gloveAngle,()=>box(-5.3,-1,10.6,4,1.5,black,null))
         // If the wrist folds under the shoulder the cuff disappears with it.
         g.beginPath()
@@ -166,11 +170,13 @@ function brush(g){
         mark('M-3 -3L2 -3',steel,1.2)
     }
     function handgun(kick){
-        box(-4,-33,8,36,1.6,black)
-        box(-3,-32+kick,6,27,1.2,slate,null)
-        box(-2.3,-30+kick,4.6,17,1,steel,null)
-        box(-2,-34,4,2,.7,black,null)
-        box(-2,-13+kick,4,8,.5,slate,null)
+        box(-4,-29,8,32,1.8,black)
+        box(-3,-28+kick,6,26,1.3,slate,null)
+        box(-2.3,-27+kick,4.6,15,.7,'#788485',null)
+        box(-2.3,-30,4.6,2,.45,ink,null)
+        box(-1.1,-28+kick,2.2,2,.35,black,null)
+        box(-2.5,-8+kick,5,2,.5,black,null)
+        mark('M-2 -5H2',steel,.75)
     }
     function forearm(rack){
         box(-4.8,-rack-7,9.6,14,1.8,'#a46b43',ink,.85)
@@ -178,9 +184,13 @@ function brush(g){
     function longGun(length){
         box(-4,-21,8,36,2,slate)
         box(-3.8,-65,7.6,8,2,black)
+        box(-4.3,-61,8.6,2.6,.7,'#4f5958',null)
         box(-3.1,1-length,6.2,length-17,1.4,black)
         box(-2.1,2-length,4.2,length-20,1,'#536063',null)
         box(-3,-length,6,3,.6,black,null)
+        box(-1,-length+3,2,2,.6,'#ba8960',null)
+        box(-2.3,-15,4.6,9,.9,black,null)
+        mark('M-1 -13V-8',steel,.9)
         box(-2.4,-41,4.8,6,1,slate,null)
     }
     function paint(r,rig=false,layer='all'){
@@ -199,8 +209,8 @@ function brush(g){
         }
         if(layer==='legs') return
         if(r.fall>.01) stroke(v(),r.core,32,shade)
-        const gunLayer=fn=>stamp(r.gun,r.ga,fn,1,.32+.68*r.longOut)
-        const pistol=()=>stamp(r.pistol,r.pa,()=>handgun(4*r.recoil),1,.4+.6*r.pistolOut)
+        const gunLayer=fn=>stamp(r.gun,r.ga,fn,1,r.gunScale)
+        const pistol=()=>stamp(r.pistol,r.pa,()=>handgun(4*r.recoil),1,r.pistolScale)
         const metal=()=>longGun(r.barrelLength)
         if(r.longOut>.5){
             // The butt rests against the jacket, behind both forearms.
@@ -210,23 +220,33 @@ function brush(g){
                 box(-4.8,heel-9,10,9,2,black)
             })
         }
-        if(r.longOut<.3){
+        if(r.longOut>0&&r.longOut<.3){
             gunLayer(()=>forearm(r.rack))
             gunLayer(metal)
         }
-        if(r.pistolOut<.3) pistol()
+        if(r.pistolOut>0&&r.pistolOut<.3) pistol()
         stamp(r.core,r.tilt,coat,1+r.breath,1)
         for(const arm of r.arms) sleeve(arm)
-        if(r.pistolOut>=.3) pistol()
+        if(r.pistolOut>=.3){
+            stamp(r.pistol,r.pa,()=>{
+                box(-6.6,-3,12.6,9,2.8,black)
+                box(-5.6,-1,10.6,5,2,slate,null)
+            })
+            pistol()
+        }
         // The fore-end travels below the receiver and barrel, including the rear limit.
         if(r.longOut>=.3) gunLayer(()=>forearm(r.rack))
-        if(r.longOut>.85&&r.insert<.05){
+        if(r.longOut>.85&&r.insert<.05&&dist(r.arms[0].hand,r.fore)<1){
             stamp(r.arms[0].hand,r.ga,()=>{
                 path('M-6 -5Q-3 -7 0 -5L0 5Q-6 8 -6 3Z',slate,ink,.8)
             })
         }
         if(r.longOut>=.3) gunLayer(metal)
-        if(r.mag>.1) stamp(r.arms[0].hand,r.pa-.3,()=>box(-2,-11,5,12,1,steel))
+        if(r.mag>.1) stamp(r.arms[0].hand,r.pa-.15,()=>{
+            box(-2,-9,4.5,10,1,steel)
+            box(-2.7,-1,5.6,2,1,black,null)
+            box(-1.4,-9,3,2,.5,amber,null)
+        })
         if(r.shell) stamp(r.arms[0].hand,r.ga,()=>{
             box(2,-10,5,10,1,'#d35838',ink,.75)
             box(2,-2,5,3,.4,amber,null)

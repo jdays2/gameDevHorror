@@ -3,6 +3,7 @@ const path=require('node:path')
 const fs=require('node:fs')
 module.exports=async function bake(page,save){
     const root=path.resolve(__dirname,'../../Concepts/Used/Visual/PlayerPatrol01')
+    const checks=[]
     const clips=[]
     function add(name,action,gear,seconds,count,dirs=[0]){
         clips.push({name,action,gear,seconds,count,dirs})
@@ -13,7 +14,7 @@ module.exports=async function bake(page,save){
     for(let g=0;g<6;g++){
         add('Idle','idle',g,2.4,24)
         add('Walk','walk',g,.9,18,[0,2,4])
-        add('Equip',g>=4?'stow':'swap',g,.9,12)
+        add('Equip',g>=2?'stow':'swap',g,g>=4?.48:.38,12)
         add('Reach','use',g,1.2,14)
         add('Pickup','take',g,1.8,20)
         add('Hit','hit',g,.9,14)
@@ -53,17 +54,30 @@ module.exports=async function bake(page,save){
             const pen=brush(art)
             let margin=100
             let muzzleError=0
+            let samples=0
+            let axisPixels=0
+            let driftPixels=0
             for(const c of sheet.clips){
                 const legs=c.gear===-1
                 const layer=legs?'legs':c.name==='Fall'?'all':'body'
                 let index=c.start
+                let previousRaise=0
                 for(const d of c.dirs){
                     for(let i=0;i<c.count;i++,index++){
                         const loop=c.action==='walk'||c.action==='idle'
                         let t=c.seconds*i/(loop?c.count:c.count-1)
-                        if(c.name==='Equip'&&c.gear>=4) t=c.seconds-t
+                        if(c.name==='Equip'){
+                            const phase=i/(c.count-1)
+                            t=.9*(c.gear>=2?1-phase:phase)
+                        }
                         const r=pose(c.action,Math.max(0,c.gear),t,d,0,true)
-                        if(c.name==='Fire'&&i===0){
+                        if(c.name==='Equip'&&c.gear>=2){
+                            const raised=c.gear>=4?r.longOut:r.pistolOut
+                            if(i===0&&raised!==0||i===c.count-1&&raised!==1) throw Error('Reversed equip')
+                            if(i&&raised<=previousRaise) throw Error('Non-monotone equip')
+                            previousRaise=raised
+                        }
+                        if(c.gear>=2&&(c.name==='Fire'&&i===0||c.name==='Idle'||c.name==='Walk'||c.name==='Equip'&&i===c.count-1)){
                             const socket=c.gear>=4?v(18.4,-113.4):v(16,-63)
                             muzzleError=Math.max(muzzleError,dist(r.muzzle,socket))
                         }
@@ -82,6 +96,28 @@ module.exports=async function bake(page,save){
                         g.clearRect(0,0,width,height)
                         g.drawImage(hi,0,0,width,height)
                         const bytes=g.getImageData(0,0,width,height).data
+                        // Measure the alpha silhouette at two positions along each drawn barrel.
+                        // A frame with good joint coordinates but a rotated image must fail too.
+                        if(c.gear>=2&&['Idle','Walk','Fire','Reload'].includes(c.name)){
+                            const center=width/2+(c.gear>=4?18.4:16)*ppu/100
+                            const atDepth=depth=>{
+                                const y=Math.round(height/2+(r.muzzle.y+depth)*ppu/100)
+                                let left=width,right=-1
+                                for(let x=Math.floor(center)-16;x<=Math.ceil(center)+16;x++){
+                                    if(bytes[(y*width+x)*4+3]<128) continue
+                                    left=Math.min(x,left)
+                                    right=Math.max(x,right)
+                                }
+                                if(right-left<6) throw Error('Missing bore '+[c.name,c.gear,i,depth])
+                                return (left+right+1)/2
+                            }
+                            const near=atDepth(16)
+                            const far=atDepth(4)
+                            axisPixels=Math.max(axisPixels,Math.abs(near-center),Math.abs(far-center))
+                            driftPixels=Math.max(driftPixels,Math.abs(near-far))
+                            samples++
+                            if(axisPixels>1||driftPixels>1) throw Error('Barrel drift '+[c.name,c.gear,i,near,far,center])
+                        }
                         let x=width/2,y=height/2,right=x,bottom=y
                         let painted=0
                         for(let j=3;j<bytes.length;j+=4){
@@ -124,13 +160,16 @@ module.exports=async function bake(page,save){
                 const [x,y]=rects[part.index]
                 g.putImageData(part.image,x,y)
             }
-            return {url:board.toDataURL(),margin,muzzleError,rects,rows:board.height}
+            return {url:board.toDataURL(),margin,muzzleError,rects,rows:board.height,samples,axisPixels,driftPixels}
         },{sheet,width,height,ppu})
+        const {samples,axisPixels,driftPixels,muzzleError}=result
+        if(samples) checks.push({atlas:sheet.name,samples,axisPixels,driftPixels,muzzleError})
         sheet.rects=result.rects
         sheet.height=result.rows
         save(path.join(root,sheet.name+'.png'),result.url)
         console.log(sheet.name,sheet.total,result.margin,result.muzzleError)
     }
+    fs.writeFileSync(path.resolve(__dirname,'../../Docs/Validation/PlayerIsometricTask012/Barrels.json'),JSON.stringify(checks,null,2)+'\n')
     const review=await page.evaluate(async ({sheets,images,ppu})=>{
         const planes=[]
         for(const src of images){
