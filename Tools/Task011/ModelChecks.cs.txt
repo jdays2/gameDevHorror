@@ -1,0 +1,24 @@
+using System;
+using System.Linq;
+using System.Reflection;
+public static class CheckCases
+{
+    public static string Run()
+    {
+        var type = AppDomain.CurrentDomain.GetAssemblies().Select(a => a.GetType("EmergencyShift.Tests.StalkerModelTests")).First(t => t != null);
+        int passed = 0;
+        foreach (var m in type.GetMethods())
+        {
+            var attributes = m.GetCustomAttributes(false);
+            foreach (var a in attributes)
+            {
+                var name = a.GetType().Name;
+                if (name != "TestAttribute" && name != "TestCaseAttribute") continue;
+                var data = name == "TestAttribute" ? Array.Empty<object>() : (object[])a.GetType().GetProperty("Arguments").GetValue(a);
+                m.Invoke(Activator.CreateInstance(type), data);
+                passed++;
+            }
+        }
+        return "StalkerModelTests directly invoked: " + passed;
+    }
+}

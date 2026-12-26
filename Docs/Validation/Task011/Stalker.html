@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="ru">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Сталкер · Выбор анимации</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#0e1218;color:#f1eee7;font:16px/1.5 "Segoe UI",sans-serif}main{width:min(1120px,96%);margin:4vh auto}header,nav,.row,.tools{display:flex;align-items:center;gap:8px;flex-wrap:wrap}header,.row{justify-content:space-between}header{margin-bottom:20px}h1{font-size:clamp(23px,4vw,35px);font-weight:600;letter-spacing:-1px;margin:3px 0}small{color:#84d7c3;letter-spacing:2px;font-weight:700;font-size:12px}button,select{background:#222a36;border:1px solid #394453;color:#e8edf3;padding:8px 13px;font:600 14px "Segoe UI",sans-serif;border-radius:7px;cursor:pointer}button:hover,select:hover{border-color:#82dfc5}button[aria-pressed=true],#play{background:#95e2cd;color:#102924;border-color:transparent}button:focus-visible,input:focus-visible{outline:3px solid #dfa980}#frame{font:14px Consolas,monospace;color:#b2c2d5}#screen{overflow:hidden;position:relative;aspect-ratio:1036/486;width:100%;background:#131820;border-radius:8px;margin:14px 0}video{width:100%;display:block;position:absolute;top:0;left:0}#screen.focus{aspect-ratio:1;width:min(550px,100%);margin-inline:auto}#screen.focus video{width:300%;top:-23.75%}#screen.live{aspect-ratio:16/9}#seek{width:100%;accent-color:#95e2cd;margin:0 0 14px;cursor:pointer}p{color:#a9b7ca;margin:14px 0}strong{color:#f1eee7}section{border-top:1px solid #303b47;margin-top:20px;padding:4px 0}#focus[hidden]{display:none}a{color:#95e2cd}#label{color:#99dfcf} @media(max-width:660px){button,select{font-size:12px;padding:8px}main{margin-top:18px}}
+</style>
+<main>
+<header><div><small>EMERGENCY SHIFT &nbsp; / &nbsp; TASK-011</small><h1>Как движется Сталкер</h1></div>
+<nav id="mode"><button data-mode="0" aria-pressed="true">Сравнение</button><button data-mode="1">В игре</button></nav></header>
+<div class="row"><nav id="range"></nav><nav id="focus"><button data-view="-1" aria-pressed="true">Рядом</button><button data-view="0">Исходник</button><button data-view="1">A · части</button><button data-view="2">B · цельный</button></nav></div>
+<div id="screen"><video id="movie" src="Stalker-AB.mp4" muted playsinline preload="auto"></video></div>
+<input type="range" id="seek" min="0" max="195" step="1" value="0" aria-label="Кадр">
+<div class="row"><div class="tools"><button id="play">Смотреть</button><button id="prev" aria-label="Кадр назад">−1</button><button id="next" aria-label="Кадр вперёд">+1</button><select id="rate" aria-label="Скорость"><option value="1">1×</option><option value="0.5">½×</option><option value="0.25">¼×</option></select></div><span id="label"></span><span id="frame"></span></div>
+<section><p id="note"></p><p><strong>Пробел</strong> — пауза, <strong>← →</strong> — один кадр. Выберите крупный план и переключайте A и B на паузе. <a href="Stalker-AB.mp4">Сравнение MP4</a> · <a href="Stalker-Play.mp4">Запись игры MP4</a></p></section>
+</main>
+<script>
+const el=id=>document.getElementById(id)
+const video=el('movie'),seek=el('seek'),screenBox=el('screen')
+let ranges=[[['Весь цикл',0,195],['Шаг',0,77],['Свернуться',78,133],['Укус',134,195]],[['Оба прогона',0,499],['Погоня',0,249],['Фонарь',250,499],['Отход',397,498]]]
+let mode=0,lo=0,hi=195,focus=-1
+const names=['Исходные спрайты','A · корпус и 12 частей','B · цельные кадры']
+function pressed(group,key,val){for(const b of el(group).children)b.setAttribute('aria-pressed',String(+b.dataset[key]===val))}
+function view(id){
+ focus=id
+ pressed('focus','view',id)
+ screenBox.className=mode?'live':id<0?'':'focus'
+ video.style.left=id<0?'0':(-100*id)+'%'
+ el('label').textContent=mode?'Unity · Play Mode':id<0?'Одинаковая траектория':names[id]
+}
+const current=()=>Math.floor(video.currentTime*60+.0001)
+function jump(n){video.currentTime=(n+.1)/60;seek.value=n}
+function start(){video.playbackRate=Number(el('rate').value);video.play().catch(()=>{})}
+function choose(i){
+ const seq=ranges[mode][i]
+ lo=seq[1];hi=seq[2];seek.min=lo;seek.max=hi
+ pressed('range','id',i);jump(lo);start()
+}
+function selectMode(m){
+ mode=m;video.pause();pressed('mode','mode',m);el('focus').hidden=!!m;view(-1)
+ video.src=m?'Stalker-Play.mp4':'Stalker-AB.mp4'
+ el('note').innerHTML=m?'<strong>Живое поведение.</strong> Временный Сталкер B преследует неподвижного игрока в MorgueRouteTest. Во втором прогоне включается фонарь. Агрессия задана на старте, движение, укус и реакция на свет идут по игровым правилам.':'<strong>Постановочная запись в Unity.</strong> Сравните форму коленей при поджатии и опору когтей на плитке. В A звенья поворачиваются и меняют длину на экране. В B весь силуэт запечён из того же каркаса. Глаз отдельный в обоих случаях.'
+ el('range').replaceChildren()
+ ranges[m].forEach(([text],i)=>{const b=document.createElement('button');b.dataset.id=i;b.textContent=text;b.onclick=()=>choose(i);el('range').append(b)})
+ choose(0)
+}
+function step(dir){video.pause();let n=current()+dir;jump(n<lo?hi:n>hi?lo:n)}
+function toggle(){if(video.paused)start();else video.pause()}
+for(const b of el('focus').children)b.onclick=()=>view(+b.dataset.view)
+for(const b of el('mode').children)b.onclick=()=>selectMode(+b.dataset.mode)
+el('play').onclick=video.onclick=toggle
+el('prev').onclick=()=>step(-1);el('next').onclick=()=>step(1)
+el('rate').onchange=()=>video.playbackRate=+el('rate').value
+seek.oninput=()=>{video.pause();jump(+seek.value)}
+document.onkeydown=e=>{
+ if(e.target.tagName==='SELECT')return
+ if(e.key===' '||e.key==='ArrowLeft'||e.key==='ArrowRight'){
+   e.preventDefault();if(e.key===' ')toggle();else step(e.key==='ArrowLeft'?-1:1)
+ }
+}
+video.onended=()=>{jump(lo);start()}
+function sync(){
+ let n=current()
+ if(!video.paused && n>hi){jump(lo);n=lo}
+ seek.value=n;el('frame').textContent='Кадр '+(n+1-lo)+' / '+(hi-lo+1)
+ el('play').textContent=video.paused?'Смотреть':'Пауза'
+ requestAnimationFrame(sync)
+}
+selectMode(0);sync()
+</script>
+</html>

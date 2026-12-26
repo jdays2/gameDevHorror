@@ -1,0 +1,443 @@
+using UnityEngine;
+using UnityEditor;
+using EmergencyShift;
+using System;
+using System.IO;
+using System.Linq;
+using System.Reflection;
+using System.Collections.Generic;
+using UnityEngine.Rendering.Universal;
+using UnityEngine.SceneManagement;
+using Object = UnityEngine.Object;
+
+public static class Review
+{
+    const string Base = "Library/Task011/";
+    static T[] All<T>() where T : Component
+    {
+        return SceneManager.GetActiveScene().GetRootGameObjects().SelectMany(g => g.GetComponentsInChildren<T>(true)).ToArray();
+    }
+
+    static void Record(Camera cam, int w, int h, int frames, Action<int> step, string output)
+    {
+        var oldTarget = cam.targetTexture;
+        var oldActive = RenderTexture.active;
+        var rt = RenderTexture.GetTemporary(w, h, 24);
+        var tex = new Texture2D(w, h, TextureFormat.RGB24, false);
+        try
+        {
+            cam.targetTexture = rt;
+            using (var file = File.Create(output + ".rgb"))
+            {
+                for (int i = 0; i < frames; i++)
+                {
+                    step(i);
+                    cam.Render();
+                    RenderTexture.active = rt;
+                    tex.ReadPixels(new Rect(0, 0, w, h), 0, 0, false);
+                    var data = tex.GetRawTextureData();
+                    file.Write(data, 0, data.Length);
+                }
+            }
+        }
+        finally
+        {
+            cam.targetTexture = oldTarget;
+            RenderTexture.active = oldActive;
+            RenderTexture.ReleaseTemporary(rt);
+            Object.Destroy(tex);
+        }
+    }
+    const BindingFlags Private = BindingFlags.Instance | BindingFlags.NonPublic;
+    static readonly Type Driver = typeof(CreatureSpriteAnimator2D);
+    static readonly MethodInfo Tick = Driver.GetMethod("LateUpdate", Private);
+    static readonly MethodInfo Shade = typeof(CreatureGroundShadow2D).GetMethod("LateUpdate", Private);
+    static void Assign(object target, string field, object value, Type type = null)
+    {
+        (type ?? target.GetType()).GetField(field, Private).SetValue(target, value);
+    }
+    static Sprite Load(string id, Vector2 pivot, List<Object> created, float ppu = 224)
+    {
+        var tex = new Texture2D(512, 512, TextureFormat.RGBA32, true);
+        var src = File.ReadAllBytes(Base + id + ".raw");
+        byte[] pixels = new byte[src.Length];
+        for (int i = 0; i < 512; i++)
+            Buffer.BlockCopy(src, i * 2048, pixels, (511 - i) * 2048, 2048);
+        tex.SetPixelData(pixels, 0);
+        tex.filterMode = FilterMode.Trilinear;
+        if (ppu > 224) tex.mipMapBias = -.55f;
+        tex.Apply(true, true);
+        var sprite = Sprite.Create(tex, new Rect(0, 0, 512, 512), pivot, ppu, 0, SpriteMeshType.FullRect);
+        sprite.name = id;
+        created.Add(sprite);
+        created.Add(tex);
+        return sprite;
+    }
+    static Vector2 Link(float[] p, int index)
+    {
+        return new Vector2(p[2 * index], p[2 * index + 1]);
+    }
+    static void Arrange(Transform link, int joint, float[] rest, float[] pose)
+    {
+        var v = Link(pose, joint + 1) - Link(pose, joint);
+        var r = Link(rest, joint + 1) - Link(rest, joint);
+        float scale = v.magnitude / r.magnitude;
+        link.localPosition = Link(pose, joint) / 224;
+        link.localRotation = Quaternion.Euler(0, 0, Vector2.SignedAngle(r, v));
+        Vector2 unit = r.normalized;
+        // Local X of the joint follows the reference bone, child undoes the rest rotation.
+        float angle = Mathf.Atan2(unit.y, unit.x) * Mathf.Rad2Deg;
+        link.localRotation *= Quaternion.Euler(0, 0, angle);
+        link.GetChild(0).localRotation = Quaternion.Euler(0, 0, -angle);
+        link.localScale = new Vector3(scale, 1, 1);
+    }
+
+    public static string Smoke() => Compare(true);
+    public static string Movie() => Compare(false);
+
+    public static string TextureTest() => Compare(true, true);
+    public static string Material() => Compare(false, true);
+    public static string Detail() => Compare(false, true, true);
+    public static string Eyes() => Compare(false, true, false, true);
+    public static string EyesClose() => Compare(false, true, true, true);
+    static string Compare(bool smoke, bool painted = false, bool detail = false, bool originalEye = false)
+    {
+        if (!Application.isPlaying || SceneManager.GetActiveScene().name != "MorgueRouteTest")
+            throw new Exception("Requires MorgueRouteTest in Play");
+        var level = All<LevelContext2D>().Single();
+        var cam = Camera.main;
+        cam.GetComponent<CameraFollow2D>().enabled = false;
+        var center = new Vector2(39.09f, -13.62f);
+        cam.transform.position = new Vector3(center.x, center.y, -10);
+        foreach (var e in All<EnemyHealth2D>()) e.gameObject.SetActive(false);
+        foreach (var c in All<Canvas>()) c.enabled = false;
+        level.Player.GetComponent<PlayerMotor2D>().enabled = false;
+        level.Player.GetComponent<PlayerAim2D>().enabled = false;
+        level.Player.GetComponent<PlayerWeapon2D>().enabled = false;
+        var player = level.Player.GetComponent<Rigidbody2D>();
+        player.constraints = RigidbodyConstraints2D.FreezeAll;
+        player.position = center + Vector2.up * 5f;
+        player.transform.position = player.position;
+        Physics2D.SyncTransforms();
+        level.Flashlight.Acquire();
+        level.Flashlight.AimAt(center);
+        level.Flashlight.SetPower(false);
+        var ambient = All<Light2D>().First(l => l.lightType == Light2D.LightType.Global && l.isActiveAndEnabled);
+        ambient.intensity = .84f;
+        ambient.color = Color.white;
+        var created = new List<Object>();
+        var lids = new MaterialPropertyBlock();
+        var pose = File.ReadAllLines(Base + "rig.csv").Select(line => line.Split(',').Select(x => float.Parse(x, System.Globalization.CultureInfo.InvariantCulture)).ToArray()).ToArray();
+        var prefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/EmergencyShift/Prefabs/Enemies/ShadowStalker.prefab");
+        var actors = new ShadowStalker2D[3];
+        var bodies = new SpriteRenderer[3];
+        var drivers = new StalkerSpriteAnimator[3];
+        var shadows = new CreatureGroundShadow2D[3];
+        var joints = new Transform[12];
+        var report = new System.Text.StringBuilder();
+        try
+        {
+            var origin = Vector2.one * .5f;
+            var atlas = Enumerable.Range(0, pose.Length).Select(i => Load("pose" + i, origin, created)).ToArray();
+            var shell = painted ? null : Enumerable.Range(0, pose.Length).Select(i => Load("shell" + i, origin, created)).ToArray();
+            var textured = painted ? Enumerable.Range(0, pose.Length).Select(i => Load("leather" + i, origin, created)).ToArray() : null;
+            var bank = ScriptableObject.CreateInstance<EmergencyShift.Features.Enemies.Config.StalkerSpriteSet>();
+            created.Add(bank);
+            Assign(bank, "phases", 32);
+            Assign(bank, "closureRows", 17);
+            Assign(bank, "frames", Enumerable.Range(0, 17 * 32).Select(i => atlas[i < 32 ? i : 32 + i / 32]).ToArray());
+            bank.Validate();
+            for (int n = 0; n < 3; n++)
+            {
+                var actor = level.CreateInstance(prefab, center, Quaternion.identity);
+                created.Add(actor);
+                actors[n] = actor.GetComponent<ShadowStalker2D>();
+                actors[n].enabled = false;
+                var fixation = new GameObject("Parallel gaze target");
+                fixation.transform.position = center + new Vector2((n - 1) * 2.30f, 5);
+                created.Add(fixation);
+                Assign(actors[n], "player", fixation.transform);
+                drivers[n] = actor.GetComponent<StalkerSpriteAnimator>();
+                drivers[n].enabled = false;
+                shadows[n] = actor.GetComponent<CreatureGroundShadow2D>();
+                bodies[n] = actor.transform.Find("Visual/Body").GetComponent<SpriteRenderer>();
+                Assign(drivers[n], "walkPhase", n == 0 ? 0f : 1f / 64, Driver);
+                if (n == 0) continue;
+                Assign(drivers[n], "spriteSet", bank);
+                if (painted && (originalEye || n == 2)) SetEyes(drivers[n], created, originalEye && n == 2);
+                var profile = Object.Instantiate((StalkerLocomotionProfile)Driver.GetField("locomotionProfile", Private).GetValue(drivers[n]));
+                created.Add(profile);
+                Assign(profile, "distancePerCycle", 144f / 224);
+                Assign(drivers[n], "locomotionProfile", profile, Driver);
+            }
+            for (int i = 0; !painted && i < 12; i++)
+            {
+                int start = i / 2 * 3 + i % 2;
+                var joint = new GameObject("Pivot").transform;
+                joint.SetParent(bodies[1].transform.parent, false);
+                var part = new GameObject("Segment").AddComponent<SpriteRenderer>();
+                part.transform.SetParent(joint, false);
+                part.sortingOrder = i % 2 - 2;
+                part.sprite = Load("piece" + i, origin + Link(pose[0], start) / 512, created);
+                part.sharedMaterial = bodies[1].sharedMaterial;
+                joints[i] = joint;
+            }
+            int[] still = { 0, 12, 38, 77, 89, 101, 120, 147, 164, 184 };
+            string capturePath = Base;
+            if (originalEye) capturePath += "eye-";
+            if (detail) capturePath += "detail-";
+            else if (painted) capturePath += "c-";
+            float priorSize = cam.orthographicSize;
+            if (detail) cam.orthographicSize = 1.14f;
+            Record(cam, 1280, 720, smoke ? still.Length : 196, frame =>
+            {
+                int k = smoke ? still[frame] : frame;
+                float t = Mathf.Clamp01(k / 77f);
+                float y = t * 3 * 144 / 224 - .30f;
+                cam.transform.position = new Vector3(center.x + (detail ? 2.30f : 0), center.y + y, -10);
+                float close = Mathf.Clamp01(Mathf.Min((k - 82) / 15f, (126 - k) / 15f));
+                float age = Mathf.Clamp((k - 134) / 60f, 0, .8f);
+                bool attack = k >= 134 && k < 182;
+                bool folded = k >= 83 && k <= 111;
+                float openness = attack ? Mathf.SmoothStep(0, 1, Mathf.Min(age / (.42f * .8f), (.8f - age) / (.58f * .8f))) : 0;
+                int row = close > 0 ? 32 + Mathf.RoundToInt(close * 16) : 0;
+                if (attack) row = 49 + Mathf.RoundToInt(openness * 24);
+                for (int n = 0; n < 3; n++)
+                {
+                    var actor = actors[n];
+                    var snapshot = actor.CaptureState();
+                    snapshot.aggro = true;
+                    snapshot.age = age;
+                    snapshot.closure = close;
+                    snapshot.state = ShadowStalker2D.BehaviourState.Sneaking;
+                    if (folded) snapshot.state = ShadowStalker2D.BehaviourState.Waiting;
+                    if (attack) snapshot.state = ShadowStalker2D.BehaviourState.Attacking;
+                    snapshot.approach = Vector2.up;
+                    snapshot.escape = Vector2.down;
+                    actor.RestoreState(snapshot);
+                    actor.enabled = false;
+                    actor.transform.position = center + new Vector2((n - 1) * 2.30f, y);
+                    var d = drivers[n];
+                    if (n != 0 && k > 77) Assign(d, "walkPhase", 0f, Driver);
+                    Tick.Invoke(d, null);
+                    if (originalEye && n == 2) ProtectLids(d, lids);
+                    int index = d.CurrentFrame;
+                    if (n > 0)
+                    {
+                        if (k > 77) index = row;
+                        if (smoke && k <= 77) index = Mathf.RoundToInt(t * 96) % 32;
+                        if (k > 77 || smoke) bodies[n].sprite = atlas[index];
+                        if (!painted && n == 1)
+                        {
+                            float progress = t * 96;
+                            int start = (int)progress % 32;
+                            var points = pose[index];
+                            if (k <= 77)
+                            {
+                                points = new float[36];
+                                for (int j = 0; j < 36; j++)
+                                    points[j] = Mathf.Lerp(pose[start][j], pose[(start + 1) % 32][j], progress % 1);
+                            }
+                            for (int i = 0; i < 12; i++) Arrange(joints[i], i / 2 * 3 + i % 2, pose[0], points);
+                        }
+                    }
+                    if (painted && (n == 2 || originalEye && n == 1)) bodies[n].sprite = textured[index];
+                    Shade.Invoke(shadows[n], null);
+                    // Keep the same silhouette shadows for the two trial methods.
+                    if (!painted && n == 1) bodies[n].sprite = shell[index];
+                    report.AppendLine($"{k},{n},{y},{actor.State},{d.CurrentFrame},{bodies[n].sprite.name},{d.EyeOpen}");
+                }
+            }, capturePath + (smoke ? "smoke" : "compare"));
+            cam.orthographicSize = priorSize;
+            File.WriteAllText(capturePath + "sequence.csv", report.ToString());
+            return $"Play Mode {cam.orthographicSize} {actors[0].Definition.PursuitSpeed} {pose.Length}";
+        }
+        finally
+        {
+            foreach (var item in created) Object.Destroy(item);
+        }
+    }
+    static void ProtectLids(StalkerSpriteAnimator driver, MaterialPropertyBlock block)
+    {
+        if (driver.EyeOpen) return;
+        // Moving iris UVs must never drag the painted eyelid across the aperture.
+        var iris = (SpriteRenderer)Driver.GetField("iris", Private).GetValue(driver);
+        iris.GetPropertyBlock(block);
+        block.SetVector("_AtlasUVPerUnit", Vector4.zero);
+        iris.SetPropertyBlock(block);
+    }
+    static void SetEyes(StalkerSpriteAnimator driver, List<Object> created, bool originalEye)
+    {
+        if (originalEye)
+        {
+            var large = Enumerable.Range(0, 4).Select(i => Load("large" + i, Vector2.one * .5f, created, 1160)).ToArray();
+            Assign(driver, "eyeFrames", large, Driver);
+            var pupil = (SpriteRenderer)Driver.GetField("pupil", Private).GetValue(driver);
+            pupil.color = Color.white;
+            pupil.sprite = Load("globe", Vector2.one * .5f, created, 512);
+            return;
+        }
+        var eyes = Enumerable.Range(0, 4).Select(i => Load("iris" + i, Vector2.one * .5f, created)).ToArray();
+        Assign(driver, "eyeFrames", eyes, Driver);
+    }
+    static void Install(StalkerSpriteAnimator driver, List<Object> created, bool painted, bool originalEye)
+    {
+        int last = painted ? 24 : 8;
+        int closed = last * 32;
+        var sprites = new Sprite[(last + 17) * 32];
+        for (int i = 0; i < sprites.Length; i++)
+        {
+            if (i > closed && i < closed + 32)
+            {
+                sprites[i] = sprites[closed];
+                continue;
+            }
+            int size = painted ? 512 : 256;
+            var texture = new Texture2D(size, size, TextureFormat.RGBA32, painted);
+            texture.SetPixelData(File.ReadAllBytes(Base + (painted ? "liveC/" : "live/") + i + ".rgba"), 0);
+            texture.filterMode = FilterMode.Trilinear;
+            texture.Apply(painted, true);
+            var sprite = Sprite.Create(texture, new Rect(0, 0, size, size), Vector2.one * .5f, painted ? 224 : 112, 0, SpriteMeshType.FullRect);
+            sprite.name = "baked" + i;
+            sprites[i] = sprite;
+            created.Add(sprite);
+            created.Add(texture);
+        }
+        var gait = ScriptableObject.CreateInstance<EmergencyShift.Features.Enemies.Config.StalkerSpriteSet>();
+        created.Add(gait);
+        Assign(gait, "phases", 32);
+        Assign(gait, "closureRows", last + 1);
+        Assign(gait, "compactStrideScale", .8f);
+        Assign(gait, "closureSeconds", painted ? 26f / 60 : .40f);
+        Assign(gait, "frames", sprites.Take(closed + 32).ToArray());
+        gait.Validate();
+        Assign(driver, "spriteSet", gait);
+        if (painted) SetEyes(driver, created, originalEye);
+        var profile = Object.Instantiate((StalkerLocomotionProfile)Driver.GetField("locomotionProfile", Private).GetValue(driver));
+        created.Add(profile);
+        Assign(profile, "distancePerCycle", 144f / 224);
+        Assign(driver, "locomotionProfile", profile, Driver);
+        var hit = ScriptableObject.CreateInstance<EmergencyShift.Features.Enemies.Config.CreatureAttackSpriteSet>();
+        created.Add(hit);
+        Assign(hit, "phases", 32);
+        Assign(hit, "attackCycleDistance", 144f / 224);
+        Assign(hit, "gaitPhasedStrike", true);
+        Sprite At(int phase, int opening) => sprites[(opening == 0 ? 0 : opening + last) * 32 + phase];
+        var frames = new Sprite[hit.FrameCount];
+        for (int phase = 0; phase < 32; phase++)
+        {
+            for (int s = 0; s < hit.BridgeFrames; s++)
+            {
+                int open = Mathf.RoundToInt(10f * s / (hit.BridgeFrames - 1));
+                frames[phase * hit.BridgeFrames + s] = At(phase, open);
+                frames[hit.ReturnStart + (phase + 1) * hit.BridgeFrames - s - 1] = At(phase, open);
+            }
+            for (int s = 0; s < hit.StrikeFrames; s++)
+            {
+                float t = s / (float)(hit.StrikeFrames - 1);
+                float weight = Mathf.Min(t / .4f, (1 - t) / .6f);
+                frames[hit.StrikeIndex(phase, s)] = At(phase, 10 + Mathf.RoundToInt(6 * weight));
+            }
+        }
+        Assign(hit, "frames", frames);
+        hit.Validate();
+        Assign(driver, "attackSpriteSet", hit);
+        Assign(driver, "walkPhase", 1f / 64, Driver);
+    }
+    public static System.Threading.Tasks.Task<string> Light() => Live(true);
+    public static System.Threading.Tasks.Task<string> Chase() => Live(false);
+
+    public static System.Threading.Tasks.Task<string> LightC() => Live(true, true);
+    public static System.Threading.Tasks.Task<string> ChaseC() => Live(false, true);
+    public static System.Threading.Tasks.Task<string> EyeLight() => Live(true, true, true);
+    public static System.Threading.Tasks.Task<string> EyeChase() => Live(false, true, true);
+    static async System.Threading.Tasks.Task<string> Live(bool beam, bool painted = false, bool originalEye = false)
+    {
+        if (!Application.isPlaying || SceneManager.GetActiveScene().name != "MorgueRouteTest")
+            throw new Exception("Requires MorgueRouteTest in Play");
+        var level = All<LevelContext2D>().Single();
+        var cam = Camera.main;
+        cam.GetComponent<CameraFollow2D>().enabled = false;
+        Vector2 center = new Vector2(39.25f, -13.85f);
+        cam.transform.position = new Vector3(center.x, center.y, -10);
+        foreach (var e in All<EnemyHealth2D>()) e.gameObject.SetActive(false);
+        foreach (var c in All<Canvas>()) c.enabled = false;
+        level.Player.GetComponent<PlayerMotor2D>().enabled = false;
+        level.Player.GetComponent<PlayerAim2D>().enabled = false;
+        level.Player.GetComponent<PlayerWeapon2D>().enabled = false;
+        var player = level.Player.GetComponent<Rigidbody2D>();
+        player.constraints = RigidbodyConstraints2D.FreezeAll;
+        player.position = center + Vector2.right * 2.6f;
+        player.transform.position = player.position;
+        Physics2D.SyncTransforms();
+        level.Flashlight.Acquire();
+        level.Flashlight.AimAt(center);
+        level.Flashlight.SetPower(false);
+        var ambient = All<Light2D>().First(l => l.lightType == Light2D.LightType.Global && l.isActiveAndEnabled);
+        ambient.intensity = beam ? .27f : .69f;
+        ambient.color = Color.white;
+        var created = new List<Object>();
+        var lids = new MaterialPropertyBlock();
+        var prefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/EmergencyShift/Prefabs/Enemies/ShadowStalker.prefab");
+        var actor = level.CreateInstance(prefab, center - Vector2.right * 2.5f, Quaternion.identity);
+        var enemy = actor.GetComponent<ShadowStalker2D>();
+        var driver = actor.GetComponent<StalkerSpriteAnimator>();
+        var spr = actor.transform.Find("Visual/Body").GetComponent<SpriteRenderer>();
+        var rt = RenderTexture.GetTemporary(1280, 720, 24);
+        var pixels = new Texture2D(1280, 720, TextureFormat.RGB24, false);
+        var oldTarget = cam.targetTexture;
+        var oldRate = Time.captureDeltaTime;
+        var log = new System.Text.StringBuilder("frame,time,x,y,state,sprite,eye,beam,exposure,angle,damage\n");
+        string id = (originalEye ? "eye-" : "") + (painted ? "c-" : "") + (beam ? "beam" : "chase");
+        try
+        {
+            Install(driver, created, painted, originalEye);
+            if (painted)
+            {
+                var shade = actor.GetComponent<CreatureGroundShadow2D>();
+                Assign(shade, "projectionOpacity", .32f);
+                Assign(shade, "projectionStretch", .16f);
+            }
+            var snapshot = enemy.CaptureState();
+            snapshot.state = ShadowStalker2D.BehaviourState.Sneaking;
+            snapshot.aggro = true;
+            snapshot.approach = Vector2.right;
+            snapshot.escape = Vector2.left;
+            enemy.RestoreState(snapshot);
+            driver.RestoreVisualRotation(Quaternion.Euler(0, 0, -90));
+            Time.captureFramerate = 60;
+            float start = Time.time;
+            using (var file = File.Create(Base + id + ".rgb"))
+            {
+                for (int i = 0; i < 250; i++)
+                {
+                    if (i == 78 && beam) level.Flashlight.SetPower(true);
+                    await Awaitable.EndOfFrameAsync();
+                    if (originalEye) ProtectLids(driver, lids);
+                    var prior = RenderTexture.active;
+                    cam.targetTexture = rt;
+                    cam.Render();
+                    RenderTexture.active = rt;
+                    pixels.ReadPixels(new Rect(0, 0, 1280, 720), 0, 0, false);
+                    RenderTexture.active = prior;
+                    cam.targetTexture = oldTarget;
+                    var data = pixels.GetRawTextureData();
+                    file.Write(data, 0, data.Length);
+                    var p = actor.transform.position;
+                    log.AppendLine($"{i},{Time.time - start:F4},{p.x:F4},{p.y:F4},{enemy.State},{spr.sprite.name},{driver.EyeOpen},{level.Flashlight.IsOn},{enemy.LightReactionProgress:F2},{driver.VisualRotation.eulerAngles.z:F2},{enemy.EyeDamageProgress:F2}");
+                }
+            }
+            return id + " " + enemy.State + " " + enemy.transform.position;
+        }
+        finally
+        {
+            File.WriteAllText(Base + id + ".csv", log.ToString());
+            Time.captureDeltaTime = oldRate;
+            cam.targetTexture = oldTarget;
+            RenderTexture.ReleaseTemporary(rt);
+            Object.Destroy(pixels);
+            Object.Destroy(actor);
+            foreach (var item in created) Object.Destroy(item);
+        }
+    }
+}
