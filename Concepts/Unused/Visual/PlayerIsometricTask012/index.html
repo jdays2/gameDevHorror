@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="ru">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Emergency Shift · Обход</title>
+<style>
+*{box-sizing:border-box}body{background:#0b1418;color:#e4ebe7;font:15px system-ui,sans-serif;margin:auto;width:min(1320px,96%);padding:3vh 1%}header,footer,nav,.timeline{display:flex;align-items:center;gap:12px;flex-wrap:wrap}header,footer{justify-content:space-between}header{margin-bottom:24px;border-bottom:1px solid #324249;padding-bottom:20px}
+small,footer,label{color:#9fb3b7;font-size:13px}b{color:#f2ba68;letter-spacing:.12em}h1{font-size:27px;margin:0;font-weight:550}main{display:grid;grid-template-columns:1fr 290px;gap:24px}aside{display:grid;gap:13px;align-content:start}select,button,a{color:inherit;background:#1b2b30;border:1px solid #394a4d;padding:10px;border-radius:5px;font:inherit;cursor:pointer}select{width:100%;margin-top:6px;color:#eee;font-size:15px}button:hover,a:hover{border-color:#f4bc60}a{text-decoration:none}section{min-width:0}canvas{display:block;width:100%;border-radius:7px}input{accent-color:#e9ae5e;min-width:60px}.timeline{margin:15px 0}.timeline input{flex:1}.timeline output{font:14px monospace}#play{background:#efbc6c;color:#152225;width:102px}#dirs{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;margin-top:6px}#dirs button{padding:4px;font-size:20px}#dirs .active{color:#ffc269;border-color:#f2ba68}footer{margin:23px 0}#speed{width:auto;margin:0}#view,#yaw{width:100%}p{line-height:1.6;margin:0;color:#afc3c5;font-size:14px}#guide{margin-top:16px;border-left:2px solid #dda153;padding-left:14px}button:disabled{opacity:.35;cursor:auto}#sheets{display:block;width:100%;margin:16px auto}summary{cursor:pointer;color:#f1bf73}@media(max-width:850px){main{grid-template-columns:1fr}aside{grid-template-columns:1fr 1fr}header{margin-bottom:12px}.timeline{gap:6px}.timeline output{font-size:11px}h1{font-size:21px}}
+</style>
+<header><div><b>EMERGENCY SHIFT</b><h1>Ночной обход · Вид сверху</h1></div><nav><a href="Overhead.jpg">Лист сверху</a><a href="Demo.mp4">Фильм</a></nav></header>
+<main>
+<section>
+<canvas id="stage" width="1200" height="840"></canvas>
+<div class="timeline"><button id="play">Пауза</button><button id="prev" aria-label="Кадр назад">‹</button><button id="next" aria-label="Кадр вперёд">›</button><input type="range" id="time" min="0" step="0.001" value="0" aria-label="Время"><output id="stamp"></output></div>
+<nav><button id="again">Сначала</button><select aria-label="Скорость" id="speed"><option value=".25">× 0,25</option><option value=".5">× 0,5</option><option value="1" selected>× 1</option><option value="2">× 2</option></select><label><input type="checkbox" id="loop"> Повтор</label><label><input type="checkbox" id="scale"> Масштаб карты</label><label><input type="checkbox" id="rig"> Суставы</label></nav>
+<p id="guide"></p>
+</section>
+<aside>
+<button id="demo">▶ Связная сцена</button>
+<label>Действие<select id="action"></select></label>
+<label>Снаряжение<select id="gear"></select></label>
+<div><small>Шаг относительно героя</small><div id="dirs"></div></div>
+<label>Наводка · <span id="degree">0°</span><input id="yaw" type="range" min="-65" max="65" value="0"></label>
+<label>Курс героя · <span id="angle">90°</span><input id="view" type="range" min="-180" max="180" step="15" value="90"></label>
+<button id="reset">Сбросить ракурс и прицел</button>
+</aside>
+</main>
+<details id="strip"><summary>Лист кадров текущего действия</summary><canvas id="sheets"></canvas><button id="save">Скачать PNG</button></details>
+<footer><span>TASK-012 · Концепт вне игры · Без звука</span><span>Пробел — пауза · ← → — шаг 1/60 с</span></footer>
+<script src="three.min.js"></script><script src="floor.js"></script><script src="actor.js"></script><script src="motion.js"></script><script src="preview.js"></script>
+</html>
