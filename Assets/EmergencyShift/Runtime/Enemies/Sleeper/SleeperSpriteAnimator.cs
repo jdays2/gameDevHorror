@@ -12,10 +12,14 @@ namespace EmergencyShift
         private readonly CreatureAttackSpritePlayback attackPlayback = new CreatureAttackSpritePlayback();
         private Sleeper2D behaviour;
         private bool hasDisplayedBodyFold;
+        private float wakingPhase;
+        private EnemyHitResponse2D impact;
 
         public StalkerSpriteSet SpriteSet => spriteSet;
         public float DisplayedBodyFold { get; private set; }
 
+        protected override float DisplayedEyeClosure =>
+            impact != null ? Mathf.Max(base.DisplayedEyeClosure, impact.ReactionWeight) : base.DisplayedEyeClosure;
         protected override bool ApplySupportYaw => spriteSet == null;
         protected override bool HoldLastBodyOnDeath => spriteSet != null;
 
@@ -23,6 +27,7 @@ namespace EmergencyShift
         {
             base.Awake();
             behaviour = GetComponent<Sleeper2D>();
+            impact = GetComponent<EnemyHitResponse2D>();
             spriteSet?.Validate();
             attackSpriteSet?.Validate();
         }
@@ -31,6 +36,11 @@ namespace EmergencyShift
         {
             if (attackSpriteSet == null)
             {
+                if (spriteSet != null && spriteSet.TryAttackTransition(phase - wakingPhase, progress, out frame))
+                {
+                    sprite = spriteSet.Frame(frame);
+                    return true;
+                }
                 return base.TrySelectAttackFrame(phase, progress, out sprite, out frame);
             }
             frame = attackSpriteSet.FrameIndex(phase, progress, behaviour.Definition.StrikeAt, behaviour.Definition.AttackDuration);
@@ -67,7 +77,14 @@ namespace EmergencyShift
                 DisplayedBodyFold = Mathf.MoveTowards(DisplayedBodyFold, target, Time.deltaTime / spriteSet.ClosureSeconds);
             }
             hasDisplayedBodyFold = true;
-            frame = spriteSet.FrameIndex(phase, DisplayedBodyFold);
+            // The single wake sequence ends on the first gait pose. Remember the
+            // random spawn phase without changing the distance clock in the base class.
+            if (Presentation.BodyPosture == EnemyBodyPosture.Folded ||
+                Presentation.BodyPosture == EnemyBodyPosture.Unfolding)
+            {
+                wakingPhase = phase;
+            }
+            frame = spriteSet.FrameIndex(phase - wakingPhase, DisplayedBodyFold);
             sprite = spriteSet.Frame(frame);
             return true;
         }
@@ -79,6 +96,7 @@ namespace EmergencyShift
 
         protected override void ResetDisplayedBodyPosture()
         {
+            wakingPhase = 0;
             attackPlayback.Reset();
             hasDisplayedBodyFold = false;
         }

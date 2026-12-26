@@ -137,7 +137,7 @@ namespace EmergencyShift.Tests
             var animator = enemy.GetComponent<SleeperSpriteAnimator>();
             Assert.That(animator, Is.Not.Null);
             Assert.That(animator.SpriteSet, Is.Not.Null);
-            Assert.That(AssetDatabase.GetAssetPath(animator.SpriteSet), Is.EqualTo("Assets/EmergencyShift/Data/Enemies/SleeperSprites05.asset"));
+            Assert.That(AssetDatabase.GetAssetPath(animator.SpriteSet), Is.EqualTo("Assets/EmergencyShift/Art/Enemies/Sleeper/Wake/SleeperPaper.asset"));
             Assert.That(animator.DisplayedBodyFold, Is.EqualTo(1).Within(.001f));
             Assert.That(animator.CurrentFrame / animator.SpriteSet.Phases, Is.EqualTo(animator.SpriteSet.ClosureRows - 1),
                 "Sleeping must use the last whole-body fold row, not only a shut eye.");
