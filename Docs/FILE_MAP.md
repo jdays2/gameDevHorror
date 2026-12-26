@@ -52,16 +52,12 @@
 - [ExportFixedCreatureAttack06.cs](../AgentScripts/ExportFixedCreatureAttack06.cs)
 - [ExportLevelOrganization.cs](../AgentScripts/ExportLevelOrganization.cs)
 - [ExportStalkerPoses05.cs](../AgentScripts/ExportStalkerPoses05.cs)
-- [FinalizeClawSandbox.cs](../AgentScripts/FinalizeClawSandbox.cs)
 - [FinishLevelOrganization.cs](../AgentScripts/FinishLevelOrganization.cs)
-- [FormatClawAuthoring.cs](../AgentScripts/FormatClawAuthoring.cs)
-- [InspectClawSandbox.cs](../AgentScripts/InspectClawSandbox.cs)
 - [InspectStalkerBurn.cs](../AgentScripts/InspectStalkerBurn.cs)
 - [InspectStalkerLocomotion.cs](../AgentScripts/InspectStalkerLocomotion.cs)
 - [InspectStalkerSpriteStates.cs](../AgentScripts/InspectStalkerSpriteStates.cs)
 - [InspectTask001.cs](../AgentScripts/InspectTask001.cs)
 - [InspectWeaponFeedback.cs](../AgentScripts/InspectWeaponFeedback.cs)
-- [InstallClawSandbox.cs](../AgentScripts/InstallClawSandbox.cs)
 - [InstallCreatureAttack05.cs](../AgentScripts/InstallCreatureAttack05.cs)
 - [InstallDeathAudio53.cs](../AgentScripts/InstallDeathAudio53.cs)
 - [InstallDeathScreenD.cs](../AgentScripts/InstallDeathScreenD.cs)
@@ -125,7 +121,6 @@
 - [Task007Preservation.cs](../AgentScripts/Task007Preservation.cs)
 - [Task007Verify.cs](../AgentScripts/Task007Verify.cs)
 - [ValidateDoorCrush.cs](../AgentScripts/ValidateDoorCrush.cs)
-- [VerifyClawSandbox.cs](../AgentScripts/VerifyClawSandbox.cs)
 - [VerifyDeathAudio53.cs](../AgentScripts/VerifyDeathAudio53.cs)
 - [VerifyDeathScreenD.cs](../AgentScripts/VerifyDeathScreenD.cs)
 - [VerifyDeathScreenD02.cs](../AgentScripts/VerifyDeathScreenD02.cs)
@@ -468,30 +463,6 @@
 - [ResetCheckpointSessionCommand.cs](../Assets/EmergencyShift/Runtime/Features/CheckpointSession/Logic/ResetCheckpointSessionCommand.cs)
 - [RestoreCheckpointSessionCommand.cs](../Assets/EmergencyShift/Runtime/Features/CheckpointSession/Logic/RestoreCheckpointSessionCommand.cs)
 
-## Assets/EmergencyShift/Runtime/Features/ClawEnemy
-
-- [ClawEnemyControllerFactory.cs](../Assets/EmergencyShift/Runtime/Features/ClawEnemy/ClawEnemyControllerFactory.cs)
-
-## Assets/EmergencyShift/Runtime/Features/ClawEnemy/Config
-
-- [ClawEnemySettings.cs](../Assets/EmergencyShift/Runtime/Features/ClawEnemy/Config/ClawEnemySettings.cs)
-- [ClawMotionSet.cs](../Assets/EmergencyShift/Runtime/Features/ClawEnemy/Config/ClawMotionSet.cs)
-- [TimedSpriteMotion.cs](../Assets/EmergencyShift/Runtime/Features/ClawEnemy/Config/TimedSpriteMotion.cs)
-
-## Assets/EmergencyShift/Runtime/Features/ClawEnemy/Logic
-
-- [ClawEnemyCommand.cs](../Assets/EmergencyShift/Runtime/Features/ClawEnemy/Logic/ClawEnemyCommand.cs)
-- [ClawEnemyController.cs](../Assets/EmergencyShift/Runtime/Features/ClawEnemy/Logic/ClawEnemyController.cs)
-- [ClawEnemyModel.cs](../Assets/EmergencyShift/Runtime/Features/ClawEnemy/Logic/ClawEnemyModel.cs)
-- [ClawEnemyObservation.cs](../Assets/EmergencyShift/Runtime/Features/ClawEnemy/Logic/ClawEnemyObservation.cs)
-- [IClawLocomotion.cs](../Assets/EmergencyShift/Runtime/Features/ClawEnemy/Logic/IClawLocomotion.cs)
-
-## Assets/EmergencyShift/Runtime/Features/ClawEnemy/View
-
-- [ClawEnemy2D.cs](../Assets/EmergencyShift/Runtime/Features/ClawEnemy/View/ClawEnemy2D.cs)
-- [ClawLocomotion2D.cs](../Assets/EmergencyShift/Runtime/Features/ClawEnemy/View/ClawLocomotion2D.cs)
-- [ClawSpriteAnimator2D.cs](../Assets/EmergencyShift/Runtime/Features/ClawEnemy/View/ClawSpriteAnimator2D.cs)
-
 ## Assets/EmergencyShift/Runtime/Features/DamageFeedback
 
 - [DamageFeedbackInstaller.cs](../Assets/EmergencyShift/Runtime/Features/DamageFeedback/DamageFeedbackInstaller.cs)
@@ -591,6 +562,8 @@
 - [StalkerControllerFactory.cs](../Assets/EmergencyShift/Runtime/Features/Enemies/StalkerControllerFactory.cs)
 
 ## Assets/EmergencyShift/Runtime/Features/Enemies/Config
+
+- [TimedSpriteMotion.cs](../Assets/EmergencyShift/Runtime/Features/Enemies/Config/TimedSpriteMotion.cs)
 
 - [CreatureAttackSpriteSet.cs](../Assets/EmergencyShift/Runtime/Features/Enemies/Config/CreatureAttackSpriteSet.cs)
 - [EnemyMeleeSettings.cs](../Assets/EmergencyShift/Runtime/Features/Enemies/Config/EnemyMeleeSettings.cs)
@@ -1183,7 +1156,6 @@
 - [CheckpointPayloadTests.cs](../Assets/EmergencyShift/Tests/EditMode/CheckpointPayloadTests.cs)
 - [CheckpointSessionTests.cs](../Assets/EmergencyShift/Tests/EditMode/CheckpointSessionTests.cs)
 - [CheckpointValidationTests.cs](../Assets/EmergencyShift/Tests/EditMode/CheckpointValidationTests.cs)
-- [ClawEnemyTests.cs](../Assets/EmergencyShift/Tests/EditMode/ClawEnemyTests.cs)
 - [CreatureAttackSpritePlaybackTests.cs](../Assets/EmergencyShift/Tests/EditMode/CreatureAttackSpritePlaybackTests.cs)
 - [CreatureAttackSpriteSetTests.cs](../Assets/EmergencyShift/Tests/EditMode/CreatureAttackSpriteSetTests.cs)
 - [CreatureEyeFrameTests.cs](../Assets/EmergencyShift/Tests/EditMode/CreatureEyeFrameTests.cs)

@@ -1,0 +1,84 @@
+using System;
+using System.IO;
+using System.Linq;
+using UnityEngine;
+using UnityEngine.Rendering.Universal;
+using UnityEngine.SceneManagement;
+using EmergencyShift;
+using EmergencyShift.Features.Scorpion.View;
+using Object = UnityEngine.Object;
+
+public static class Pack
+{
+    const string Path = "Library/Task011/Pack-light";
+    public static async System.Threading.Tasks.Task<string> Run()
+    {
+        if (!Application.isPlaying) throw new Exception("Only during Play");
+        await SceneManager.LoadSceneAsync("MechanicsSandbox", LoadSceneMode.Single);
+        await Awaitable.NextFrameAsync();
+        var map = SceneManager.GetActiveScene();
+        if (map.name != "MechanicsSandbox") throw new Exception(map.name);
+        var level = map.GetRootGameObjects().SelectMany(o => o.GetComponentsInChildren<LevelContext2D>()).Single();
+        var pack = map.GetRootGameObjects().SelectMany(o => o.GetComponentsInChildren<ScorpionPack2D>()).Single();
+        var actors = pack.Members.ToArray();
+        if (actors.Length != 4) throw new Exception("Missing members");
+        level.Player.SetHealthCapacity(100, 100);
+        var cam = Camera.main;
+        cam.GetComponent<CameraFollow2D>().enabled = false;
+        cam.orthographicSize = 5;
+        cam.transform.position = new Vector3(49.5f,-12,-10);
+        var rt = RenderTexture.GetTemporary(1280,720,24);
+        var prior = cam.targetTexture;
+        var tex = new Texture2D(1280,720,TextureFormat.RGB24,false);
+        var log = new System.Text.StringBuilder("frame,actor,x,y,aggro,attack,progress,cycle,alarms,hp\n");
+        var dt = Time.captureDeltaTime;
+        try
+        {
+            Time.captureFramerate = 60;
+            var player = level.Player.GetComponent<Rigidbody2D>();
+            player.position = new Vector2(47.5f,-9.3f);
+            player.transform.position = player.position;
+            Physics2D.SyncTransforms();
+            var lights = map.GetRootGameObjects().SelectMany(o => o.GetComponentsInChildren<Light2D>());
+            var ambient = lights.First(l => l.lightType == Light2D.LightType.Global && l.isActiveAndEnabled);
+            ambient.intensity = .69f;
+            ambient.color = Color.white;
+            level.Player.GetComponent<PlayerAim2D>().enabled = false;
+            level.Flashlight.Acquire();
+            level.Flashlight.AimAt(new Vector2(49,-13));
+            level.Flashlight.SetPower(false);
+            using (var file = File.Create(Path + ".rgb"))
+            {
+                for (int i=0; i<240; i++)
+                {
+                    if (i == 95) level.Flashlight.SetPower(true);
+                    await Awaitable.EndOfFrameAsync();
+                    var old = RenderTexture.active;
+                    cam.targetTexture = rt;
+                    cam.Render();
+                    RenderTexture.active = rt;
+                    tex.ReadPixels(new Rect(0,0,1280,720),0,0,false);
+                    RenderTexture.active = old;
+                    cam.targetTexture = prior;
+                    var bytes = tex.GetRawTextureData();
+                    file.Write(bytes, 0, bytes.Length);
+                    for(int n=0;n<actors.Length;n++)
+                    {
+                        var m = actors[n];
+                        var p = m.transform.position;
+                        log.AppendLine($"{i},{n},{p.x:F3},{p.y:F3},{m.HasAggro},{m.IsAttacking},{m.AttackProgress:F4},{m.GaitPhase:F4},{pack.AlarmCount},{m.Health}");
+                    }
+                }
+            }
+            return $"members={actors.Length}, alert={pack.IsAlerted}, alarms={pack.AlarmCount}, aggro={actors.Count(m=>m.HasAggro)}";
+        }
+        finally
+        {
+            File.WriteAllText(Path+".csv",log.ToString());
+            Time.captureDeltaTime=dt;
+            cam.targetTexture=prior;
+            RenderTexture.ReleaseTemporary(rt);
+            Object.Destroy(tex);
+        }
+    }
+}

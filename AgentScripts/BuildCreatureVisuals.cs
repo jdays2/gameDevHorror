@@ -19,15 +19,15 @@ public static class BuildCreatureVisuals
 
     public static object Build()
     {
-        return BuildFamilies(true);
+        return BuildScorpion();
     }
 
     public static object BuildScorpion()
     {
-        return BuildFamilies(false);
+        return BuildFamilies();
     }
 
-    private static object BuildFamilies(bool includeClaw)
+    private static object BuildFamilies()
     {
         if (EditorApplication.isPlaying || EditorApplication.isCompiling)
         {
@@ -36,10 +36,6 @@ public static class BuildCreatureVisuals
         Directory.CreateDirectory(Evidence);
         var before = Scenes();
         var outputs = new List<object>();
-        if (includeClaw)
-        {
-            outputs.Add(Family("ClawVisual", "Concepts/Unused/Visual/FastGroupEnemy23AssetPack/asset-pack.json"));
-        }
         string scorpion = "Concepts/Unused/Visual/Scorpion01/asset-pack.json";
         if (File.Exists(scorpion))
         {
@@ -52,7 +48,7 @@ public static class BuildCreatureVisuals
         }
         var report = new { families = outputs, scenesBefore = before, scenesAfter = after,
             sceneStatePreserved = true, addedSceneObjects = 0, audioSources = 0, gameplayScripts = 0 };
-        string filename = includeClaw ? "prefabs.json" : "scorpion-r7.json";
+        string filename = "scorpion-r7.json";
         File.WriteAllText(Evidence + filename, JObject.FromObject(report).ToString());
         return report;
     }

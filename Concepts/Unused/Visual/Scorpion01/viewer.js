@@ -143,13 +143,8 @@ function options() {
 }
 
 function describe() {
-  const scorpion = $('family').value === 'scorpion';
-  for (const id of ['sound', 'soundVariant', 'audition', 'discoveryAudition', 'deathAudition', 'squeakAudition', 'deathPose', 'palette', 'comparePalettes']) $(id).disabled = !scorpion;
-  $('caption').textContent = scorpion
-    ? 'В режиме «Четыре палитры рядом» все особи показывают один кадр, при смерти — одну раскладку частей. Выберите палитру для крупного просмотра; доступны также прежний бордовый цвет, светлый фон и ночь. Обычный писк — одобренный звук обнаружения.'
-    : 'Когтистый: выбранный дизайн J, ходьба, бег, размашистый удар и три композиции останков. Молчаливый визуальный префаб.';
+  $('caption').textContent = 'В режиме сравнения все особи показывают один кадр и одинаковую раскладку останков. Выберите палитру для детального просмотра.';
 }
-
 function indexAt(clip, age) {
   const total = duration(clip);
   age = clip.loop ? ((age % total) + total) % total : Math.max(0, Math.min(age, total - .000001));
@@ -172,7 +167,6 @@ function drawFrame(image, cell, columns, pivot, frame, scale, single = false) {
 function drawActor(clip, frame, x, y, scale, night, family, palette) {
   ctx.save();
   ctx.translate(x, y);
-  if (family === 'claw') ctx.rotate(Math.PI / 2);
   ctx.save();
   ctx.translate(6 * scale, 9 * scale);
   ctx.filter = 'brightness(0) opacity(38%)';
@@ -414,7 +408,7 @@ async function init() {
   const requested = query.get('palette');
   $('palette').value = paletteData.palettes.some(item => item.key === requested) ? requested : paletteData.default;
   $('comparePalettes').checked = query.get('compare') !== '0';
-  for (const [family, path] of [['scorpion', 'asset-pack.json'], ['claw', '../FastGroupEnemy23AssetPack/asset-pack.json']]) {
+  for (const [family, path] of [['scorpion', 'asset-pack.json']]) {
     const data = await fetch(path).then(response => {
       if (!response.ok) throw Error(path);
       return response.json();

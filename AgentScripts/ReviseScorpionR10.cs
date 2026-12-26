@@ -2,7 +2,7 @@ using System;
 using System.IO;
 using System.Linq;
 using EmergencyShift;
-using EmergencyShift.Features.ClawEnemy.Config;
+using EmergencyShift.Features.Enemies.Config;
 using EmergencyShift.Features.Scorpion.Config;
 using EmergencyShift.Features.Scorpion.View;
 using Newtonsoft.Json;

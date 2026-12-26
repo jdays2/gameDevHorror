@@ -14,7 +14,7 @@ using Object = UnityEngine.Object;
 
 public static class VerifyPlayerHit
 {
-    private static readonly string[] Prefabs = { "ShadowStalker", "Sleeper", "Scorpion", "ClawPrototype" };
+    private static readonly string[] Prefabs = { "ShadowStalker", "Sleeper", "Scorpion" };
 
     public static async Task<object> MeleeMatrix()
     {

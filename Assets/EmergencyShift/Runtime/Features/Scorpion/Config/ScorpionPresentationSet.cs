@@ -1,5 +1,5 @@
 using System;
-using EmergencyShift.Features.ClawEnemy.Config;
+using EmergencyShift.Features.Enemies.Config;
 using UnityEngine;
 
 namespace EmergencyShift.Features.Scorpion.Config
