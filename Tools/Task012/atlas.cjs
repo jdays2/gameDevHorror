@@ -7,7 +7,7 @@ module.exports=async function exportFrames(page,dir,val,save){
     const manifest=await page.evaluate(()=>{
         const groups=[],clips=[]
         for(const [action,def] of Object.entries(actions)){
-            const directions=['walk','start','stop','track','search'].includes(action)?8:1
+            const directions=['walk','run','start','stop','track','search'].includes(action)?8:1
             let pack=[]
             let index=0
             for(const gear of def[2]||[0,1,2,3,4,5]){

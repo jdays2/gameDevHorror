@@ -170,11 +170,12 @@ function refreshSheet(){
     fresh()
 }
 const hints={
-    demo:'Свет переходит с руки на грудь. После отхода — смена магазина, переход к помпе и выстрел во время зарядки.',
+    demo:'Левая рука защёлкивает фонарь на левой плечевой лямке. После отхода — смена магазина, переход к помпе и выстрел во время зарядки.',
+    run:'Быстрый цикл для сравнения. Основное движение — ходьба.',
     walk:'Выберите направление шага. Стрелка вверх означает вперёд относительно нулевой наводки. Меняйте прицел независимо от ног.',
-    load:'Четыре вставки с интервалом 0,8 с. Фонарь остаётся на груди.',
+    load:'Четыре вставки с интервалом 0,8 с. Фонарь остаётся на левой лямке.',
     interrupt:'Один патрон заряжен. Вторая вставка отменяется, кисть возвращается на цевьё. Затем выстрел и помпа.',
-    reload:'Левая рука меняет магазин за 1,4 с. Свет закреплён на груди.',
+    reload:'Левая рука меняет магазин за 1,4 с. Свет закреплён на левой лямке.',
     rack:'Работа цевья начинается через 0,16 с. Полный цикл занимает 0,85 с.'
 }
 for(const [k,[label]] of Object.entries(actions)) $('action').add(new Option(label,k))
@@ -187,7 +188,7 @@ function select(k,gear,fromGear=false){
     e=choices&&!choices.includes(gear)?choices[0]:gear
     $('gear').value=e
     $('action').value=id
-    $('guide').textContent=hints[k]?.replace(' Фонарь остаётся на груди.',e%2?' Фонарь остаётся на груди.':'').replace(' Свет закреплён на груди.',e%2?' Свет закреплён на груди.':'')||'Можно остановить движение в любой фазе, посмотреть хват с другой стороны и развернуть лист кадров.'
+    $('guide').textContent=hints[k]?.replace(' Фонарь остаётся на левой лямке.',e%2?' Фонарь остаётся на левой лямке.':'').replace(' Свет закреплён на левой лямке.',e%2?' Свет закреплён на левой лямке.':'')||'Можно остановить движение в любой фазе, посмотреть хват с другой стороны и развернуть лист кадров.'
     $('loop').checked=!!actions[id][3]
     $('time').max=duration(id,e)
     playing=true
@@ -206,7 +207,7 @@ for(const i of [7,0,1,6,-1,2,5,4,3]){
         b.classList.add('active')
         d=Math.max(0,i)
         if(i<0) select('idle',e)
-        else if(!['walk','track','search','start','stop'].includes(id)) select('walk',e)
+        else if(!['walk','run','track','search','start','stop'].includes(id)) select('walk',e)
         else select(id,e)
     }
     if(i===0) b.classList.add('active')
@@ -268,7 +269,7 @@ function update(now){
             if($('loop').checked){
                 const period=duration(id,e)
                 if(actions[id][3]&&id!=='idle'){
-                    const stride=gait('walk',period,d).world
+                    const stride=gait(id==='run'?'run':'walk',period,d).world
                     const loops=Math.floor(t/period)
                     strideBase=add(strideBase,v(loops*stride.x,loops*stride.y))
                 }

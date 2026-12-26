@@ -85,27 +85,27 @@ function brush(g){
         box(-12,11,24,4,1,'#b36049',null)
         mark('M-4 16H4M0 12V20',tape,2.5)
     }
-    function sleeve({s,shoulder:a,elbow:b,hand:c}){
-        // A continuous elbow crease keeps the cuff attached while the arm flexes.
-        const start=lerp(a,b,.68),end=lerp(b,c,.32)
-        function seam(w,color){
-            g.beginPath()
-            g.moveTo(a.x,a.y)
-            g.lineTo(start.x,start.y)
-            g.quadraticCurveTo(b.x,b.y,end.x,end.y)
-            g.lineTo(c.x,c.y)
-            g.lineWidth=w
-            g.strokeStyle=color
-            g.stroke()
-        }
-        seam(15.6,ink)
-        seam(13.3,shade)
-        stroke(a,lerp(a,b,.62),16.1,teal)
-        stroke(lerp(b,c,.24),lerp(b,c,.76),11.2,teal)
+    function sleeve({s,shoulder:a,elbow:b,wrist:c,hand,gloveAngle}){
+        // Draw the distal hand and cuff under the near upper arm on the return swing.
+        stamp(hand,gloveAngle,glove,-s,1)
+        stroke(b,c,13,ink)
+        stroke(b,c,11,teal)
+        stamp(c,gloveAngle,()=>box(-5.6,-1,11.2,4,1.5,shade,null))
+        stroke(a,b,16.8,ink)
+        stroke(a,b,14.7,teal)
         const angle=Math.atan2(b.y-a.y,b.x-a.x)-PI/2
         stamp(a,angle,()=>{
             path('M-8 4C-11 -4 -6 -10 1 -10Q10 -9 9 3L7 10Q0 12 -8 10Z',teal,null)
             path('M-8 4Q-1 6 9 4L8 8Q1 10 -8 8Z',tape,null)
+        })
+    }
+    function shoulderMount(r){
+        stroke(r.strap,r.socket,8.4,ink)
+        stroke(r.strap,r.socket,6,slate)
+        stamp(r.socket,r.yaw,()=>{
+            box(-5.6,-4,11.2,10,2,black)
+            box(-4.5,-3,9,7,1,steel)
+            box(-2.8,-2,5.6,5,1,shade,null)
         })
     }
     function glove(){
@@ -131,6 +131,8 @@ function brush(g){
         box(-3,-65,6,3,.6,black,null)
     }
     function paint(r,rig=false){
+        g.lineCap='round'
+        g.lineJoin='round'
         for(const {s,pos,rot,lift} of r.feet){
             const hip=v(s*10,0)
             const knee=lerp(hip,pos,.48)
@@ -151,7 +153,7 @@ function brush(g){
         if(r.lampOut<.3) lamp()
         stamp(r.core,r.tilt,coat,1+r.breath,1)
         for(const arm of r.arms) sleeve(arm)
-        for(const arm of r.arms) stamp(arm.hand,r.yaw,glove,-arm.s,1)
+        shoulderMount(r)
         if(r.pistolOut>=.3) pistol()
         if(r.longOut>=.3) shotgun()
         if(r.longOut>.85&&r.insert<.05){
@@ -160,6 +162,14 @@ function brush(g){
             })
         }
         if(r.lampOut>=.3) lamp()
+        if(r.clipped){
+            stamp(r.socket,r.yaw,()=>{
+                box(-5.3,-1,10.6,3,1,steel,ink,.8)
+                box(-5.4,-1,2.6,3,.5,amber,null)
+            })
+        }else if(r.torchGrip>.95){
+            stamp(r.lamp,r.yaw,()=>box(-5,-3,8,6,2,slate,ink,.8))
+        }
         if(r.mag>.1) stamp(r.arms[0].hand,r.pa-.3,()=>box(-2,-11,5,12,1,steel))
         if(r.shell) stamp(r.arms[0].hand,r.ga,()=>{
             box(2,-10,5,10,1,'#d35838',ink,.75)

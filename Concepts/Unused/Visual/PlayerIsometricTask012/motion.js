@@ -1,14 +1,16 @@
 "use strict";
 const equipment=['Свободные руки','Ручной фонарь','Пистолет','Пистолет + свет','Дробовик','Дробовик + свет']
 // Base actions, durations in seconds, allowed loadouts and loop flag.
+const stepSeconds=.45
 const actions={
     demo:['Смена в морге',15.6,[1]],
     idle:['Дыхание',2.4,null,true],
-    start:['Начало шага',.3],
-    walk:['Шаг в 8 направлениях',.6,null,true],
-    stop:['Остановка',.3],
+    start:['Начало шага',stepSeconds],
+    walk:['Ходьба',2*stepSeconds,null,true],
+    run:['Бег',.6,null,true],
+    stop:['Остановка',stepSeconds],
     turn:['Поворот на 90°',.9],
-    search:['Осмотр на ходу',2.4,null,true],
+    search:['Осмотр на ходу',6*stepSeconds,null,true],
     draw:['Достать фонарь',.8,[0,2,4]],
     on:['Включить',.48,[1,3,5]],
     direct:['Направить свет',1.8,[1,3,5]],
@@ -34,25 +36,27 @@ function duration(id,e){
     return actions[id][1]
 }
 // Hand-keyed step accents at heel strike, loading, passing and push-off.
-const strideLength=64
+const strideLength=56
 function keys(u,values){
     const f=clamp(u)*(values.length-1)
     const i=Math.floor(f)
     return mix(values[i],values[Math.min(i+1,values.length-1)],f-i)
 }
 function gait(phase,t,d){
-    const a=PI*d/4, dir=v(sin(a),-cos(a)), step=strideLength
+    const running=phase==='run'
+    const a=PI*d/4, dir=v(sin(a),-cos(a)), step=running?70:strideLength
     let travel=0,weight=0,sway=0,opposition=0,drop=0
     const feet=[]
     for(const s of [-1,1]){
         const base=v(s*11,s*(1+14*Math.abs(dir.x)))
         let lift=0,f=0,rot=0
-        if(phase==='walk'){
-            const u=t/.3
+        if(phase==='walk'||running){
+            const u=t/(running?.3:stepSeconds)
             const cycle=(u+(s===1?1:0))%2
-            const swing=Math.max(0,cycle-1)
+            // Two feet briefly share the load in a walk. Running has a short airborne phase.
+            const swing=running?clamp((cycle-.79)/1.21):clamp((cycle-1.1)/.8)
             f=step*(.5-cycle+2*ease(0,1,swing))
-            lift=keys(swing,[0,.18,.72,1,.81,.31,0])
+            lift=(running?1:.62)*keys(swing,[0,.18,.72,1,.81,.31,0])
             rot=-s*.23*lift+.19*dir.x*lift
             opposition=keys((u%2)/2,[1,.96,.62,.05,-.43,-.86,-1,-.96,-.62,-.05,.43,.86,1])
             drop=keys(u%1,[0,1,.6,-.3,-.9,-.5,0])
@@ -62,13 +66,13 @@ function gait(phase,t,d){
         }
         if(phase==='start'||phase==='stop'){
             const start=phase==='start'
-            const u=start?t/.3:1-t/.3
+            const u=start?t/stepSeconds:1-t/stepSeconds
             const swing=s===(start?-1:1)
             travel=(start?1:-1)*step*u*u/2
             f=-travel
             if(swing){
                 f+=(start?1:-1)*step*ease(0,1,u)
-                lift=sin(PI*u)**2
+                lift=.62*sin(PI*u)**2
             }
             if(!start) travel+=step/2
             weight=ease(0,1,u)
@@ -89,12 +93,14 @@ function gait(phase,t,d){
 function pose(id,e,t,d=0,bearing=0){
     let phase=['start','stop','turn'].includes(id)?id:'idle'
     if(['walk','search','track'].includes(id)) phase='walk'
+    if(id==='run') phase='run'
     let time=t, heading=bearing, pistolOut=+(e===2||e===3), longOut=+(e>=4)
     let lit=e%2, lampOut=lit, aiming=1, recoilTime=-1, pumpTime=-1
     let magTime=-1,loadTime=-1, reach=0, moveLamp=0, worldOffset=0
     let label=actions[id][0]
     const life=duration(id,e)
-    const clock=actions[id][3]?t/life*2*PI:t*2*PI/2.4
+    const transition=id==='start'||id==='stop'
+    const clock=transition?0:t*2*PI/(actions[id][3]?life:2.4)
     if(id==='demo'){
         const beats=[
             [0,'Поиск'],[1.8,'Контакт'],[2.7,'Пистолет'],[3.6,'Отход'],
@@ -106,25 +112,26 @@ function pose(id,e,t,d=0,bearing=0){
         function travel(start,n,dir){
             const u=t-start
             if(u<0) return
-            if(u>=n*.6+.6){
+            const cycle=2*stepSeconds
+            if(u>=(n+1)*cycle){
                 worldOffset+=(dir===0?1:-1)*strideLength*(1+2*n)/100
                 return
             }
             d=dir
             time=u
             phase='start'
-            if(u>=.3){
-                time-=.3
+            if(u>=stepSeconds){
+                time-=stepSeconds
                 phase='walk'
             }
-            if(u>=.3+n*.6){
-                time-=n*.6
+            if(u>=stepSeconds+n*cycle){
+                time-=n*cycle
                 phase='stop'
                 worldOffset+=(dir===0?1:-1)*strideLength*(.5+2*n)/100
-            }else if(u>=.3) worldOffset+=(dir===0?1:-1)*strideLength/200
+            }else if(u>=stepSeconds) worldOffset+=(dir===0?1:-1)*strideLength/200
         }
-        travel(0,2,0)
-        travel(3.6,1,4)
+        travel(0,1,0)
+        travel(3.6,0,4)
         heading+=.49*pulse(1.65,2.15,5.1,6.7,t)
         pistolOut=pulse(2.7,3.6,7.2,8.1,t)
         longOut=pulse(8.1,9,13.4,14.3,t)
@@ -165,7 +172,8 @@ function pose(id,e,t,d=0,bearing=0){
     }
     const toggle=id==='off'||id==='on'
     if(id==='draw'||id==='tuck'){
-        lampOut=id==='draw'?ease(.16,.8,t):1-ease(0,.64,t)
+        const u=id==='draw'?t:.8-t
+        lampOut=ease(.16,e>=2?.60:.80,u)
         lit=0
     }
     if(toggle) lit=+(id==='on'?t>=.24:t<.24)
@@ -175,7 +183,12 @@ function pose(id,e,t,d=0,bearing=0){
     const interact=id==='use'?pulse(.1,.5,.72,1.13,t):0
     reach=Math.max(down,interact)
     if(!['demo','swap','stow'].includes(id)) moveLamp=+(e>=2)
-    const {feet,sway,world,weight,opposition,drop}=gait(phase,time,d)
+    const gaitPose=gait(phase,time,d)
+    const {feet,world,weight}=gaitPose
+    const fast=phase==='run'
+    const sway=gaitPose.sway*(fast?1:.64)
+    const opposition=gaitPose.opposition*(fast?1:.53)
+    const drop=gaitPose.drop*(fast?1:.34)
     world.y-=worldOffset*100
     for(const f of feet){
         f.pos=lerp(f.pos,v(f.s*22,55+8*f.s),ease(.14+.07*f.s,1,fall))
@@ -185,8 +198,8 @@ function pose(id,e,t,d=0,bearing=0){
     const shoulderKick=keys((recoilTime-.032)/.41,[0,.8,1,.48,.14,-.08,0])
     const yaw=heading+.17*hit+.29*fall
     const tilt=yaw-.19*opposition-.072*sway+.13*shoulderKick
-    const breath=.023*sin(clock)
-    const core=v(-4.1*sway,-3*weight-13*down+6*hit-37*fall+sin(clock)*2.15+drop*2.6+shoulderKick*(shot?7:3))
+    const breath=(.023-.014*weight)*sin(clock)
+    const core=v(-4.1*sway,-(fast?5:1.5)*weight-13*down+6*hit-37*fall+sin(clock)*(2.15-1.4*weight)+drop*2.6+shoulderKick*(shot?7:3))
     const at=(x,y)=>local(core,yaw,x,y)
     const head=at(1.7*opposition,-4-5*down+3*hit-3*fall+breath*38-1.5*drop-2*shoulderKick)
     const look=-.045*opposition-.14*hit
@@ -206,8 +219,19 @@ function pose(id,e,t,d=0,bearing=0){
     const fore=local(gun,ga,-2,-rack)
     const pocket=at(-30,0)
     const port=local(gun,ga,-7,-14)
-    const docked=Math.max(moveLamp,reach)
-    const lamp=lerp(at(-15,9),lerp(at(-22,-46+2*sin(clock)+3*opposition),at(-12,-28),docked),lampOut)
+    // The webbing follows the jacket. Its pivot keeps the beam on the aim axis.
+    const strap=local(core,tilt,-18,7)
+    const socket=local(core,tilt,-18,-13)
+    const docking=Math.max(moveLamp,reach)
+    const docked=ease(0,.62,docking)
+    const handheld=at(-23,-46+2*sin(clock)+3*opposition)
+    const lamp=lerp(at(-22,9),lerp(handheld,socket,docked),lampOut)
+    const clipped=docked===1&&lampOut===1
+    let torchGrip=lampOut*(1-ease(.67,1,docking))
+    if(id==='draw'||id==='tuck'){
+        const u=id==='draw'?t:.8-t
+        torchGrip=e>=2?pulse(0,.16,.64,.8,u):ease(0,.16,u)
+    }
     const light=local(lamp,yaw,0,-14)
     const muzzle=shot?local(gun,ga,0,-65):local(pistol,pa,0,-25)
     const cardPos=rotate(v(-27,-60),heading)
@@ -216,19 +240,15 @@ function pose(id,e,t,d=0,bearing=0){
     const arms=[]
     for(const s of [-1,1]){
         const shoulder=local(core,tilt,s*22,0)
-        let hand=at(s*(32+12*fall)-2.2*sway,-11-s*(22*opposition+4*sway)+31*fall)
+        const swing=s*(opposition+.16*sway)
+        const empty=at(s*(27-2*swing+12*fall),-15-23*swing+31*fall)
+        let hand=empty
         if(s===1){
             hand=lerp(hand,pistol,ease(0,.18,pistolOut))
             hand=lerp(hand,gun,ease(.44,.8,longOut))
         }else{
-            hand=lerp(hand,lamp,lampOut*(1-ease(.42,1,docked)))
             hand=lerp(hand,local(pistol,pa,-8,1),ease(.55,1,pistolOut))
             hand=lerp(hand,lerp(gun,fore,ease(.4,.89,longOut)),ease(0,.25,longOut))
-            if(id==='draw'||id==='tuck'){
-                const u=id==='draw'?t:.8-t
-                hand=lerp(hand,lamp,e>=2?pulse(0,.16,.64,.8,u):ease(0,.16,u))
-            }
-            if(toggle) hand=lerp(hand,lamp,pulse(0,.18,.3,.48,t))
             const magHand=lerp(local(pistol,pa,-6,8),pocket,pulse(.32,.6,.76,1.06,magTime))
             hand=lerp(hand,magHand,pulse(.05,.25,1.05,1.34,magTime))
             let shellHand=lerp(pocket,port,ease(.18,.55,load))
@@ -238,14 +258,23 @@ function pose(id,e,t,d=0,bearing=0){
             hand=lerp(hand,cardPos,down)
             if(id==='take'&&t>.96) hand=lerp(hand,pocket,pulse(.96,1.42,1.59,1.8,t))
             hand=lerp(hand,panelPos,interact)
+            // Reach the latch first. Only release the grip after the body is seated.
+            hand=lerp(hand,lamp,torchGrip)
+            if(toggle) hand=lerp(hand,lamp,pulse(0,.18,.3,.48,t))
         }
         const bend=clamp(1-dist(hand,shoulder)/77)
-        const elbow=local(lerp(shoulder,hand,.48),yaw,s*(5+8*bend),8+9*bend)
-        arms.push({s,shoulder,elbow,hand})
+        const inUse=ease(0,14,dist(hand,empty))
+        const freeElbow=at(s*(35-2*swing),5-18*swing)
+        const bent=local(lerp(shoulder,hand,.48),yaw,s*(5+8*bend),8+9*bend)
+        const elbow=lerp(freeElbow,bent,Math.max(inUse,fall))
+        const reachLength=dist(hand,elbow)
+        const wrist=lerp(hand,elbow,Math.min(.65,6/Math.max(1,reachLength)))
+        const gloveAngle=Math.atan2(hand.x-elbow.x,elbow.y-hand.y)
+        arms.push({s,shoulder,elbow,wrist,hand,gloveAngle})
     }
     const shell=!cancel&&load>.17&&load<.55
     const flash=recoilTime>=0&&recoilTime<.084
     const armed=Math.max(pistolOut,longOut)
     return {feet,world,label,yaw,tilt,lampOut,breath,core,head,look,arms,hit,fall,pistol,gun,pa,ga,pistolOut,longOut,
-        lamp,light,lit,muzzle,flash,shot,recoil,mag,shell,fore,rack,insert,cardHeld,cardPos,panelPos,armed}
+        strap,socket,clipped,torchGrip,lamp,light,lit,muzzle,flash,shot,recoil,mag,shell,fore,rack,insert,cardHeld,cardPos,panelPos,armed}
 }

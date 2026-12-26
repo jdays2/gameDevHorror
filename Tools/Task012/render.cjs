@@ -17,6 +17,7 @@ async function run(){
         await page.goto(url+(mode==='ui'?'':'?export'))
         const save=(file,data)=>fs.writeFileSync(file,Buffer.from(data.split(',')[1],'base64'))
         await page.waitForFunction(()=>tiles.naturalWidth>0)
+        if(mode==='hands') return await require('./check-hands.cjs')(page,dir,val)
         if(mode==='reel') return await require('./reel.cjs')(page,dir)
         if(mode==='atlas') return await require('./atlas.cjs')(page,dir,val,save)
         if(mode==='sprites'){
@@ -140,7 +141,7 @@ async function run(){
             return
         }
         if(mode==='sheets'){
-            for(const [k,i,a,n] of [['demo',1,90,24],['walk',1,90,12],['reload',3,90,12],['fire',5,90,12],['interrupt',5,90,16],['swap',3,90,16],['take',1,90,12],['death',5,90,12]]){
+            for(const [k,i,a,n] of [['demo',1,90,24],['walk',1,90,18],['run',1,90,12],['reload',3,90,12],['fire',5,90,12],['interrupt',5,90,16],['swap',3,90,16],['take',1,90,12],['death',5,90,12]]){
                 save(path.join(val,k+'.jpg'),await page.evaluate(([k,i,a,n])=>sheet(k,i,0,0,a,n).toDataURL('image/jpeg',.94),[k,i,a,n]))
             }
             return
