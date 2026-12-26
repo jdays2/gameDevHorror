@@ -3,12 +3,11 @@ using EmergencyShift.Editor.Authoring;
 using EmergencyShift.Features.Enemies.Config;
 using EmergencyShift.Features.Enemies.Logic;
 using NUnit.Framework;
-using UnityEditor;
 using UnityEngine;
 
 namespace EmergencyShift.Tests
 {
-    public sealed class CreatureAttackSpriteSetTests
+    public sealed class CreatureAttackSpriteSetTests : StalkerGeometryFixture
     {
         [Test]
         public void AttackSelectionKeepsTheCapturedGaitColumnAtBothEdges()
@@ -74,7 +73,8 @@ namespace EmergencyShift.Tests
         [Test]
         public void EveryPhaseJoinsTheExactWalkPoseAndSharedAttackEndpoints()
         {
-            Load(out StalkerRigProfile profile, out StalkerSpriteSet sprites);
+            var profile = Profile;
+            var sprites = Sprites;
             StalkerGaitModel attackStart = StalkerAttackPoseComposer.Strike(profile, sprites, 0);
             StalkerGaitModel attackEnd = StalkerAttackPoseComposer.Strike(profile, sprites, 1);
             for (int phase = 0; phase < 48; phase++)
@@ -91,7 +91,8 @@ namespace EmergencyShift.Tests
         [Test]
         public void AllAttackChainsStayAboveTheFloorAndKeepTheirPaintedBend()
         {
-            Load(out StalkerRigProfile profile, out StalkerSpriteSet sprites);
+            var profile = Profile;
+            var sprites = Sprites;
             foreach (StalkerGaitModel pose in Poses(profile, sprites))
             {
                 int supportFeet = 0;
@@ -146,10 +147,5 @@ namespace EmergencyShift.Tests
             }
         }
 
-        private static void Load(out StalkerRigProfile profile, out StalkerSpriteSet sprites)
-        {
-            profile = AssetDatabase.LoadAssetAtPath<StalkerRigProfile>("Assets/EmergencyShift/Data/Enemies/StalkerLimbRig.asset");
-            sprites = AssetDatabase.LoadAssetAtPath<StalkerSpriteSet>("Assets/EmergencyShift/Data/Enemies/StalkerSprites.asset");
-        }
     }
 }

@@ -1,18 +1,17 @@
 using EmergencyShift.Editor.Authoring;
 using EmergencyShift.Features.Enemies.Config;
 using NUnit.Framework;
-using UnityEditor;
 using UnityEngine;
 
 namespace EmergencyShift.Tests
 {
-    public sealed class StalkerPostureTests
+    public sealed class StalkerPostureTests : StalkerGeometryFixture
     {
         [Test]
         public void AllBodyPosesKeepTheirSixBoneChainsAboveTheFloor()
         {
-            var profile = AssetDatabase.LoadAssetAtPath<StalkerRigProfile>("Assets/EmergencyShift/Data/Enemies/StalkerLimbRig.asset");
-            var sprites = AssetDatabase.LoadAssetAtPath<StalkerSpriteSet>("Assets/EmergencyShift/Data/Enemies/StalkerSprites.asset");
+            var profile = Profile;
+            var sprites = Sprites;
             for (int row = 0; row < 9; row++)
             {
                 for (int phase = 0; phase < 48; phase++)
@@ -51,8 +50,8 @@ namespace EmergencyShift.Tests
         [Test]
         public void SupportFeetStayFixedWhenTheRootTravelsOneBakedCycle()
         {
-            var profile = AssetDatabase.LoadAssetAtPath<StalkerRigProfile>("Assets/EmergencyShift/Data/Enemies/StalkerLimbRig.asset");
-            var sprites = AssetDatabase.LoadAssetAtPath<StalkerSpriteSet>("Assets/EmergencyShift/Data/Enemies/StalkerSprites.asset");
+            var profile = Profile;
+            var sprites = Sprites;
             const float step = .0001f;
             foreach (float fold in new[] { 0f, sprites.CompactWalkingFold })
             {
@@ -93,8 +92,8 @@ namespace EmergencyShift.Tests
         [Test]
         public void FullyFoldedBodyHasNoResidualWalkingPhase()
         {
-            var profile = AssetDatabase.LoadAssetAtPath<StalkerRigProfile>("Assets/EmergencyShift/Data/Enemies/StalkerLimbRig.asset");
-            var sprites = AssetDatabase.LoadAssetAtPath<StalkerSpriteSet>("Assets/EmergencyShift/Data/Enemies/StalkerSprites.asset");
+            var profile = Profile;
+            var sprites = Sprites;
             var first = StalkerPoseComposer.Pose(profile, sprites, 0, 1);
             for (int leg = 0; leg < 6; leg++)
             {

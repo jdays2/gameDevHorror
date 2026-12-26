@@ -1,15 +1,13 @@
 using EmergencyShift.Features.Enemies.Config;
 using EmergencyShift.Features.Enemies.Logic;
 using NUnit.Framework;
-using UnityEditor;
 using UnityEngine;
 
 namespace EmergencyShift.Tests
 {
-    public sealed class StalkerGaitTests
+    public sealed class StalkerGaitTests : StalkerGeometryFixture
     {
-        private static StalkerRigProfile Profile => AssetDatabase.LoadAssetAtPath<StalkerRigProfile>("Assets/EmergencyShift/Data/Enemies/StalkerLimbRig.asset");
-        private static StalkerGaitModel Create(float initialPhase = 0)
+        private StalkerGaitModel Create(float initialPhase = 0)
         {
             StalkerRigProfile profile = Profile;
             return new StalkerGaitModel(profile.Limbs, 1, profile.CycleDistance, profile.SupportFraction,

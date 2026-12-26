@@ -21,8 +21,8 @@ EnemyDefinition, EnemyPatrolProfile, SleeperBehaviourProfile и StalkerBehaviour
 | Решение, какое состояние нужно этому виду | Личные SleeperModel/Controller и StalkerModel/Controller; прежние MB — native/event/DTO adapters |
 | Кровь/разрыв по событию смерти | EnemyDeathEffects2D + GoreBurst2D |
 | Попадание/тени | EnemyHitResponse2D; CreatureGroundShadow2D через EnemyPresentationSource2D |
-| Кадры | CreatureSpriteAnimator2D через EnemyPresentationSource2D; совместимая оболочка StalkerSpriteAnimator |
-| Поза тела и цельные кадры | EnemyBodyPosture задаётся видовым адаптером отдельно от Closure глаза. Сталкер: StalkerSpriteSet 48×9, отдельные раскрытая/поджатая походки и полностью сложенная неподвижная поза; тело реагирует уже в Recoiling. Спящий сохраняет компактный Recoil03 и разворачивание Waking. IK только в Editor. [Контракт и проверка](../../Concepts/Used/Stalker/Postures04/README.md) |
+| Кадры | CreatureSpriteAnimator2D получает состояние через EnemyPresentationSource2D. Сталкер и Спящий выбирают кадры в своих аниматорах. |
+| Поза тела и цельные кадры | [StalkerPaper](../../Assets/EmergencyShift/Art/Enemies/Stalker/PaleFlesh/Reaction/StalkerPaper.asset) общий для Сталкера и Спящего. В нём 64 фазы шага, семь степеней закрытия и отдельный ход назад. Спящий использует холодную палитру и собственное время пробуждения. Глаз закрывается независимо от тела. Укус следует времени атаки. [Проверка](../Reports/Task011.md) |
 | Голос/контакты и сигнал угрозы | StalkerAudio2D / SleeperAudio2D и их AudioThreat-адаптеры |
 
 Это композиция: следующий AI получает нужные компоненты и собственные решения, не наследуется от Сталкера и не добавляет `if (enemyType==...)` в его код. Общие модули не содержат собственных Update: AI вызывает их в физическом шаге. События отделяют реакции представления от смерти/укуса. Общий проигрыватель кадров извлечён при подключении второго вида, использующего тот же набор анатомии; звук и решения остаются видовыми. Для Спящего общая атака поддерживает фиксированное направление без обходного поворота, прежний режим Сталкера сохранён.

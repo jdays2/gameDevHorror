@@ -2,6 +2,7 @@
 using System.Collections;
 using System.Linq;
 using System.Reflection;
+using EmergencyShift.Features.Enemies.Config;
 using NUnit.Framework;
 using UnityEditor;
 using UnityEditor.SceneManagement;
@@ -35,7 +36,7 @@ namespace EmergencyShift.Tests
         }
 
         [UnityTest]
-        public IEnumerator OriginalWholeAttackUsesCombatTimeWithoutIndependentLegGait()
+        public IEnumerator WholeAttackUsesCombatTimeAndKeepsTheLastPoseUntilSeparation()
         {
             yield return LoadSandbox();
             foreach (string species in new[] { "ShadowStalker", "Sleeper" })
@@ -48,7 +49,9 @@ namespace EmergencyShift.Tests
                 var animator = actor.GetComponent<CreatureSpriteAnimator2D>();
                 var otherAnimator = other.GetComponent<CreatureSpriteAnimator2D>();
                 var serialized = new SerializedObject(animator);
-                Assert.That(serialized.FindProperty("spriteSet").objectReferenceValue, Is.Null);
+                var bank = (StalkerSpriteSet)serialized.FindProperty("spriteSet").objectReferenceValue;
+                Assert.That(bank, Is.Not.Null);
+                bank.Validate();
                 Assert.That(serialized.FindProperty("attackSpriteSet").objectReferenceValue, Is.Null);
                 SerializedProperty attack = serialized.FindProperty("attackFrames");
                 Sprite expected = (Sprite)attack.GetArrayElementAtIndex(Mathf.FloorToInt(.43f * attack.arraySize)).objectReferenceValue;
@@ -64,7 +67,7 @@ namespace EmergencyShift.Tests
                 actor.GetComponent<Rigidbody2D>().position = destination;
                 yield return null;
                 yield return new WaitForEndOfFrame();
-                Assert.That((float)Phase.GetValue(animator), Is.EqualTo(phase).Within(.000001f), "The old whole-body attack does not move separate support legs.");
+                Assert.That((float)Phase.GetValue(animator), Is.EqualTo(phase).Within(.000001f), "The whole-body attack does not move separate support legs.");
                 Assert.That((float)Phase.GetValue(otherAnimator), Is.EqualTo(otherPhase).Within(.000001f));
                 Assert.That(renderer.sprite, Is.SameAs(expected));
                 Assert.That(Vector3.Distance(actor.transform.position, destination), Is.LessThan(.00001f));
@@ -90,8 +93,7 @@ namespace EmergencyShift.Tests
                 Assert.That(deaths, Is.EqualTo(1));
                 Assert.That(animator.EyeOpen, Is.False);
                 Assert.That(other.GetComponent<EnemyHealth2D>().IsAlive, Is.True);
-                Sprite death = (Sprite)serialized.FindProperty("deathFrames").GetArrayElementAtIndex(0).objectReferenceValue;
-                Assert.That(renderer.sprite, Is.SameAs(death), "Legacy playback uses its original death drawings.");
+                Assert.That(renderer.sprite, Is.SameAs(later), "The last pose stays in place until separation.");
                 health.Died -= died;
                 Object.Destroy(actor);
                 Object.Destroy(other);
@@ -100,7 +102,7 @@ namespace EmergencyShift.Tests
         }
 
         [UnityTest]
-        public IEnumerator OriginalWalkAdvancesOnlyForTravelAndFoldUsesOriginalWholePose()
+        public IEnumerator TravelAdvancesTheSharedCycleAndBothActorsCloseOnTheSameDrawing()
         {
             yield return LoadSandbox();
             foreach (string species in new[] { "ShadowStalker", "Sleeper" })
@@ -125,8 +127,9 @@ namespace EmergencyShift.Tests
                 var animator = actor.GetComponent<CreatureSpriteAnimator2D>();
                 var serialized = new SerializedObject(animator);
                 var renderer = actor.transform.Find("Visual/Body").GetComponent<SpriteRenderer>();
-                SerializedProperty walk = serialized.FindProperty("walkFrames");
-                Assert.That(walk.arraySize, Is.EqualTo(8));
+                var bank = (StalkerSpriteSet)serialized.FindProperty("spriteSet").objectReferenceValue;
+                Assert.That(bank.Phases, Is.EqualTo(64));
+                bank.Validate();
                 yield return null;
                 yield return new WaitForEndOfFrame();
                 float phase = (float)Phase.GetValue(animator);
@@ -136,7 +139,7 @@ namespace EmergencyShift.Tests
                 yield return null;
                 yield return new WaitForEndOfFrame();
                 Assert.That((float)Phase.GetValue(animator), Is.Not.EqualTo(phase));
-                Assert.That(Enumerable.Range(0, walk.arraySize).Select(index => walk.GetArrayElementAtIndex(index).objectReferenceValue), Does.Contain(renderer.sprite));
+                Assert.That(renderer.sprite, Is.SameAs(bank.Frame(bank.FrameIndex((float)Phase.GetValue(animator), 0))));
                 float stopped = (float)Phase.GetValue(animator);
                 yield return null;
                 yield return new WaitForEndOfFrame();
@@ -157,8 +160,16 @@ namespace EmergencyShift.Tests
                 }
                 yield return null;
                 yield return new WaitForEndOfFrame();
-                SerializedProperty recoil = serialized.FindProperty("recoilFrames");
-                Assert.That(renderer.sprite, Is.SameAs(recoil.GetArrayElementAtIndex(recoil.arraySize - 1).objectReferenceValue));
+                // The model can change state immediately. The body still needs the full closing clip.
+                yield return new WaitForSeconds(bank.ClosureSeconds);
+                yield return new WaitForEndOfFrame();
+                Assert.That(renderer.sprite, Is.SameAs(bank.Frame(bank.FrameIndex(0, 1))), species);
+                if (sleeper != null)
+                {
+                    var colours = new MaterialPropertyBlock();
+                    renderer.GetPropertyBlock(colours);
+                    Assert.That(colours.GetVector("_CleanMirror").w, Is.Positive);
+                }
                 Assert.That(actor.transform.Find("Visual").localScale, Is.EqualTo(Vector3.one));
                 Object.Destroy(actor);
                 yield return null;
