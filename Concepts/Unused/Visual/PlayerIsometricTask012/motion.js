@@ -91,7 +91,7 @@ function gait(phase,t,d){
     return {feet,world:v(dir.x*travel,dir.y*travel),sway,weight,opposition:opposition*dir.y*-1,drop}
 }
 // Keep the authored muzzle and beam in world space when enlarging the character.
-const worldSize=1.44
+const worldSize=1.34
 function pose(id,e,t,d=0,bearing=0,game=false,size=game?worldSize:1){
     let phase=['start','stop','turn'].includes(id)?id:'idle'
     if(['walk','search','track'].includes(id)) phase='walk'
@@ -229,11 +229,11 @@ function pose(id,e,t,d=0,bearing=0,game=false,size=game?worldSize:1){
     const cardHeld=id==='take'&&t>=.84&&t<1.6
     const arms=[]
     for(const s of [-1,1]){
-        const shoulder=local(core,tilt,s*22,0)
+        const shoulder=local(core,tilt,s*20.6,-1.6)
         const swing=s*(opposition+.16*sway)
         // In plan view, relaxed arms hang below the shoulders. Only travel reveals the hands.
         const activity=Math.abs(swing)
-        const empty=at(s*(22+activity+8*fall),-(fast?20:15)*swing+12*fall)
+        const empty=at(s*(22.5+activity+8*fall),-(fast?20:15)*swing+12*fall)
         let hand=empty
         if(s===1){
             hand=lerp(hand,pistol,ease(0,.18,pistolOut))
@@ -256,11 +256,11 @@ function pose(id,e,t,d=0,bearing=0,game=false,size=game?worldSize:1){
         }
         const bend=clamp(1-dist(hand,shoulder)/77)
         const inUse=ease(0,14,dist(hand,empty))
-        const freeElbow=at(s*(24+2*activity),6.5-8*swing)
+        const freeElbow=at(s*(22.4+2*activity),8.9-9*swing)
         const support=longOut*(1-reach)*(1-fall)
         const steady=Math.max(pistolOut,longOut)*(1-reach)*(1-fall)
         const curved=local(lerp(shoulder,hand,.48),yaw,s*(5+6*bend+(s<0?3*support:0)),4+7*bend+2*support)
-        const hinge=at(s*(23.5+1.5*support),s<0?-17-4*support:-11+3*support)
+        const hinge=at(s*(22.5+1.5*support),s<0?-17-4*support:-11+3*support)
         const bent=lerp(curved,hinge,steady*ease(9,28,-(hand.y-core.y)*cos(yaw)+(hand.x-core.x)*sin(yaw))*.83)
         const elbow=lerp(freeElbow,bent,Math.max(inUse,fall))
         const reachLength=dist(hand,elbow)

@@ -103,13 +103,13 @@ function brush(g){
         }
     }
     function fitHood(size,mounted,on){
-        const scale=(1+.5*(size-1))/size
+        const scale=(1+.7*(size-1))/size
         stamp(v(0,18*scale-18/size),0,()=>hood(mounted,on),scale,scale)
     }
     function accessory(name,size=1){
         if(name==='Hood'||name==='HoodMounted') fitHood(size,name==='HoodMounted',false)
         if(name==='Lens'){
-            const scale=(1+.5*(size-1))/size
+            const scale=(1+.7*(size-1))/size
             stamp(v(),0,lens,scale,scale)
         }
         if(name==='HeadlampPickup'){
@@ -135,63 +135,65 @@ function brush(g){
     }
     function shoulders(r){
         stamp(r.core,r.tilt,()=>{
-            g.moveTo(0,-13)
-            g.bezierCurveTo(15,-13,30,-12,30,0)
-            g.bezierCurveTo(30,13,18,17,0,18)
-            g.bezierCurveTo(-18,17,-30,13,-30,0)
-            g.bezierCurveTo(-30,-12,-15,-13,0,-13)
+            g.moveTo(0,-10)
+            g.bezierCurveTo(12,-10,22,-6,22,1)
+            g.bezierCurveTo(22,10,14,17,0,18)
+            g.bezierCurveTo(-14,17,-22,10,-22,1)
+            g.bezierCurveTo(-22,-6,-12,-10,0,-10)
             g.closePath()
         },1+r.breath,1)
         for(const {s,shoulder,elbow} of r.arms){
-            taper(shoulder,elbow,8.5,6.8)
-            const travel=rotate(v(elbow.x-shoulder.x,elbow.y-shoulder.y),-r.tilt)
-            // Blend the back of a lowered sleeve into the sloping shoulder.
-            const rise=ease(0,13,travel.y)
-            const back=local(r.core,r.tilt,s*12,6)
-            taper(back,lerp(shoulder,elbow,rise),9,6.8)
+            const back=local(r.core,r.tilt,s*11,5)
+            taper(back,shoulder,9,7.9)
+            taper(shoulder,elbow,7.9,5.9)
         }
     }
     function suit(r){
         for(const {hand,gloveAngle,s} of r.arms) stamp(hand,gloveAngle,glove,-s,1)
         g.beginPath()
         shoulders(r)
-        for(const {elbow,wrist} of r.arms) taper(elbow,wrist,6.8,5.15)
+        for(const {elbow,wrist} of r.arms) taper(elbow,wrist,5.9,4.9)
         g.lineWidth=2
         g.strokeStyle=ink
         g.stroke()
-        g.fillStyle='#b58339'
+        g.fillStyle='#a77135'
         g.fill()
         for(const {elbow,wrist,gloveAngle} of r.arms){
-            if(dist(elbow,wrist)>11) stroke(elbow,lerp(elbow,wrist,.81),7,'#bf9043')
+            if(dist(elbow,wrist)>11) stroke(elbow,lerp(elbow,wrist,.81),7,'#bb853a')
             stamp(wrist,gloveAngle,()=>box(-5.3,-1,10.6,4,1.5,black,null))
         }
         // Return swing: the shoulder cloth hides both the cuff and the glove.
         g.beginPath()
         shoulders(r)
-        g.fillStyle=fabricGold
+        g.fillStyle='#976231'
         g.fill()
         g.save()
         g.clip()
         stamp(r.core,r.tilt,()=>{
-            path('M-32 6Q0 21 32 6V24H-32Z','#ad7836',null)
-            path('M-29 -3Q-27 -12 -10 -11L-8 -9Q-23 -9 -29 -3Z','#dbab58',null)
-            path('M29 -3Q27 -12 10 -11L8 -9Q23 -9 29 -3Z','#dbab58',null)
+            path('M-23 -6 Q0 -17 23 -6 L19 7 Q15 15 0 16 Q-15 15 -19 7Z','#ba823a',null)
+            path('M-19 -6 Q0 -18 19 -6 L15 9 Q0 14 -15 9Z','#98602d',null)
         })
         for(const {s,shoulder,elbow} of r.arms){
-            // The band is sewn across the shoulder, not hinged on the elbow.
+            // Keep the warm cloth continuous around the neck. Let the elbow recede.
             const swing=rotate(v(elbow.x-shoulder.x,elbow.y-shoulder.y),-r.tilt)
-            const reach=ease(-13,20,-swing.y)
+            const reach=ease(-12,18,-swing.y)
+            const crest=lerp(shoulder,elbow,.61)
+            g.beginPath()
+            taper(shoulder,crest,7.9,5.6)
+            g.fillStyle=fabricGold
+            g.fill()
             stamp(shoulder,r.tilt,()=>{
-                g.translate(0,3-14*reach)
-                path('M-8 6Q-4 3 1 4Q-4 5 -7 8Z','#ab7734',null)
-                path('M-5 -1Q2 -1 11 -5L11 -1Q2 3 -5 2.5Z',tape,null)
+                path('M-7 -2 Q-3 -11 5 -6 Q-1 -6 -7 2Z','#e0ae58',null)
+                path('M-7 1 Q-4 7 1 10 L-4 11 Q-7 7 -7 1Z','#a26930',null)
+                g.translate(0,4-14*reach)
+                path('M-4 -1 Q1 -2 9 -6 L10 -2 Q4 1 -3 2Z',tape,null)
             },s,1)
         }
         g.restore()
         stamp(r.core,r.tilt,()=>{
-            box(-12,11,24,12,3,'#93493b')
-            box(-11,12,22,4,1,'#b36049',null)
-            mark('M-3 19H3M0 16V22',tape,2)
+            box(-11.5,13,23,13,3,'#93493b')
+            box(-10,14,20,4,1,'#b36049',null)
+            mark('M-2.65 21.6H2.65M0 19V24.2',tape,1.8)
         })
     }
     function glove(){

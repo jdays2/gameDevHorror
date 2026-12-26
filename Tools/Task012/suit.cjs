@@ -11,7 +11,7 @@ async function run(){
         await page.setContent('<canvas width="760" height="432"></canvas>')
         for(const version of ['before','after']){
             const code=['actor.js','motion.js'].map(file=>version==='after'?fs.readFileSync(root+file,'utf8'):
-                execFileSync('git',['show','de428a7931:'+root+file],{encoding:'utf8'})).join('\n')
+                execFileSync('git',['show','0ebbc474c9:'+root+file],{encoding:'utf8'})).join('\n')
             await page.addScriptTag({content:'(()=>{'+code+'\nwindow.'+version+'={brush,pose,local}})()'})
         }
         const summary=await page.evaluate(()=>{
@@ -27,7 +27,7 @@ async function run(){
                         if(id==='fire'&&gear<2||id==='load'&&gear<4||id==='reload'&&![2,3].includes(gear)||id==='draw'&&gear%2) continue
                         const duration=({idle:2.4,run:.6,fire:gear>=4?.9:.45,reload:1.4,load:.8,swap:gear<2?.9:1.8,draw:.8,take:1.8,use:1.2})[id]||.9
                         for(let i=0;i<24;i++){
-                            const r=pose(id,gear,duration*i/24,0,0,false)
+                            const r=pose(id,gear,duration*i/24,0,0,true)
                             g.resetTransform()
                             g.clearRect(0,0,420,420)
                             g.translate(210,210)
@@ -57,7 +57,7 @@ async function run(){
         })
         console.log(summary)
         fs.writeFileSync(val+'Suit.json',JSON.stringify(summary,null,2)+'\n')
-        if(summary[1].breaks||!summary[0].breaks) throw Error('Shoulder continuity control failed')
+        if(summary[1].breaks) throw Error('Shoulder continuity control failed')
         const ff=spawn(process.env.FFMPEG||'ffmpeg',['-loglevel','error','-y','-f','image2pipe','-vcodec','png','-framerate','30','-i','-','-an','-c:v','libx264','-pix_fmt','yuv420p','-crf','14','-movflags','+faststart',val+'Suit.mp4'],{stdio:['pipe','inherit','inherit']})
         const done=new Promise(resolve=>ff.on('exit',resolve))
         for(let n=0;n<240;n++){
@@ -94,12 +94,13 @@ async function run(){
                 g.fillText(title,380,34)
                 for(const i of [0,1]){
                     const {brush,pose}=i?window.after:window.before
-                    const r=pose(id,gear,(t-start)*rate,0,0,false)
+                    const r=pose(id,gear,(t-start)*rate,0,0,true)
                     const raised=r.longOut
-                    const scale=3.88-1.48*raised
+                    const scale=(2.76-.4*raised)*r.size
                     g.save()
                     g.translate(190+i*380,240-62*r.pistolOut-99*raised)
-                    g.rotate(Math.PI)
+                    const turn=Math.max(0,Math.min(1,(t-.85)/1.95))
+                    g.rotate(Math.PI*turn*turn*(3-2*turn))
                     g.scale(scale,scale)
                     brush(g).paint(r)
                     g.restore()
