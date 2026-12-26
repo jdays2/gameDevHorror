@@ -41,25 +41,33 @@ module.exports=async function exportFrames(page,dir,val,save){
             board.width=192*16
             board.height=192*Math.ceil(pack.length/16)
             const g=board.getContext('2d',{willReadFrequently:true})
+            const high=document.createElement('canvas')
+            high.width=high.height=384
+            const art=high.getContext('2d')
+            g.imageSmoothingEnabled=true
+            g.imageSmoothingQuality='high'
             const sockets=[]
             let margin=96
             for(const [i,{action,gear,d,t}] of pack.entries()){
                 const x=i%16*192,y=Math.floor(i/16)*192
                 const r=pose(action,gear,t,d)
-                sprite(g,r,x+96,y+96,.72)
+                art.clearRect(0,0,384,384)
+                sprite(art,r,192,192,1.44)
+                g.drawImage(high,x,y,192,192)
                 const xy=p=>[Math.round(96+p.x*.72),Math.round(96+p.y*.72)]
                 const round=n=>Math.round(n*100)/100
                 sockets.push([...xy(r.light),+r.lit,round(r.yaw),...xy(r.muzzle),+r.flash,
                     round(r.shot?r.ga:r.pa),round(r.world.x/100),round(r.world.y/100)])
                 const pixels=g.getImageData(x,y,192,192).data
-                let n=0
+                let n=0,partial=0
                 for(let j=3;j<pixels.length;j+=4){
                     if(!pixels[j]) continue
                     const a=(j>>2)%192,b=Math.floor(j/768)
                     margin=Math.min(margin,a,b,191-a,191-b)
+                    if(pixels[j]<255) partial++
                     n++
                 }
-                if(n<300||margin<2) throw Error([action,gear,d,t,n,margin].join(' / '))
+                if(n<300||partial<20||margin<2) throw Error([action,gear,d,t,n,margin].join(' / '))
             }
             return {url:board.toDataURL(),sockets,margin}
         },pack)

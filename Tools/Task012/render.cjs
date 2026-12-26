@@ -17,6 +17,7 @@ async function run(){
         await page.goto(url+(mode==='ui'?'':'?export'))
         const save=(file,data)=>fs.writeFileSync(file,Buffer.from(data.split(',')[1],'base64'))
         await page.waitForFunction(()=>tiles.naturalWidth>0)
+        if(mode==='reel') return await require('./reel.cjs')(page,dir)
         if(mode==='atlas') return await require('./atlas.cjs')(page,dir,val,save)
         if(mode==='sprites'){
             await page.goto(new URL('Sprites2D/index.html',url).href)

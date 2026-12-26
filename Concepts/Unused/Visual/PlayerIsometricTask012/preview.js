@@ -5,6 +5,25 @@ const tiles=new Image()
 tiles.src=tileSource
 let surface
 const art=brush(ctx)
+const cone=document.createElement('canvas')
+cone.width=cone.height=1024
+const lightPen=cone.getContext('2d')
+lightPen.translate(512,512)
+const beam=lightPen.createRadialGradient(0,0,10,0,0,512)
+beam.addColorStop(0,'#e6eeeeb0')
+beam.addColorStop(.52,'#bbc9c976')
+beam.addColorStop(1,'#c7dbe000')
+lightPen.globalCompositeOperation='lighter'
+lightPen.fillStyle=beam
+lightPen.globalAlpha=1/32
+for(let j=0;j<32;j++){
+    const a=(24+16*ease(0,31,j))*PI/180
+    lightPen.beginPath()
+    lightPen.moveTo(0,0)
+    lightPen.arc(0,0,512,-PI/2-a,-PI/2+a)
+    lightPen.closePath()
+    lightPen.fill()
+}
 function ground(g,r,scale,angle,target){
     if(!tiles.naturalWidth) return
     const shift=rotate(add(r.world,strideBase),angle)
@@ -27,19 +46,17 @@ function ground(g,r,scale,angle,target){
         g.save()
         g.translate(r.light.x,r.light.y)
         g.rotate(r.yaw)
-        g.beginPath()
-        g.moveTo(0,0)
-        g.arc(0,0,420,-PI/2-.7,-PI/2+.7)
-        g.closePath()
-        g.clip()
-        const beam=g.createRadialGradient(0,0,4,0,0,420)
-        beam.addColorStop(0,'#e6eeeeb0')
-        beam.addColorStop(.5,'#bbc9c981')
-        beam.addColorStop(1,'#c7dbe000')
         g.globalCompositeOperation='screen'
-        g.fillStyle=beam
-        g.fillRect(-420,-420,840,840)
+        g.drawImage(cone,-420,-420,840,840)
         g.restore()
+    }
+    if(r.flash){
+        const {x,y}=r.muzzle
+        const glow=g.createRadialGradient(x,y,0,x,y,100)
+        glow.addColorStop(0,'#ffcf87ab')
+        glow.addColorStop(1,'#fd984600')
+        g.fillStyle=glow
+        g.fillRect(x-100,y-100,200,200)
     }
     const shadow=g.createRadialGradient(0,0,18,0,0,62)
     shadow.addColorStop(0,'#000b')

@@ -33,22 +33,32 @@ function duration(id,e){
     if(id==='swap'&&e<2) return .9
     return actions[id][1]
 }
+// Hand-keyed step accents at heel strike, loading, passing and push-off.
+const strideLength=64
+function keys(u,values){
+    const f=clamp(u)*(values.length-1)
+    const i=Math.floor(f)
+    return mix(values[i],values[Math.min(i+1,values.length-1)],f-i)
+}
 function gait(phase,t,d){
-    const a=PI*d/4, dir=v(sin(a),-cos(a)), step=49
-    let travel=0,weight=0,sway=0
+    const a=PI*d/4, dir=v(sin(a),-cos(a)), step=strideLength
+    let travel=0,weight=0,sway=0,opposition=0,drop=0
     const feet=[]
     for(const s of [-1,1]){
-        const base=v(s*13,s*(3.8+10.2*Math.abs(dir.x)))
+        const base=v(s*11,s*(1+14*Math.abs(dir.x)))
         let lift=0,f=0,rot=0
         if(phase==='walk'){
             const u=t/.3
             const cycle=(u+(s===1?1:0))%2
             const swing=Math.max(0,cycle-1)
             f=step*(.5-cycle+2*ease(0,1,swing))
-            lift=sin(PI*swing)**2
+            lift=keys(swing,[0,.18,.72,1,.81,.31,0])
+            rot=-s*.23*lift+.19*dir.x*lift
+            opposition=keys((u%2)/2,[1,.96,.62,.05,-.43,-.86,-1,-.96,-.62,-.05,.43,.86,1])
+            drop=keys(u%1,[0,1,.6,-.3,-.9,-.5,0])
             travel=u*step
             weight=1
-            sway=sin(PI*u)
+            sway=keys((u%2)/2,[0,.53,.92,1,.86,.46,0,-.53,-.92,-1,-.86,-.46,0])
         }
         if(phase==='start'||phase==='stop'){
             const start=phase==='start'
@@ -61,7 +71,9 @@ function gait(phase,t,d){
                 lift=sin(PI*u)**2
             }
             if(!start) travel+=step/2
-            weight=u
+            weight=ease(0,1,u)
+            opposition=weight
+            drop=sin(PI*u)
             sway=(start?-1:1)*sin(PI*u)
         }
         if(phase==='turn'){
@@ -69,10 +81,10 @@ function gait(phase,t,d){
             rot=PI*.5*ease(0,1,u)
             lift=sin(PI*u)**2
         }
-        const pos=rotate(add(base,v(f*dir.x,f*dir.y)),rot)
+        const pos=add(rotate(base,phase==='turn'?rot:0),v(f*dir.x+s*4*lift,f*dir.y))
         feet.push({s,pos,lift,rot})
     }
-    return {feet,world:v(dir.x*travel,dir.y*travel),sway,weight}
+    return {feet,world:v(dir.x*travel,dir.y*travel),sway,weight,opposition:opposition*dir.y*-1,drop}
 }
 function pose(id,e,t,d=0,bearing=0){
     let phase=['start','stop','turn'].includes(id)?id:'idle'
@@ -95,7 +107,7 @@ function pose(id,e,t,d=0,bearing=0){
             const u=t-start
             if(u<0) return
             if(u>=n*.6+.6){
-                worldOffset+=(dir===0?1:-1)*(.49+n*.98)
+                worldOffset+=(dir===0?1:-1)*strideLength*(1+2*n)/100
                 return
             }
             d=dir
@@ -108,8 +120,8 @@ function pose(id,e,t,d=0,bearing=0){
             if(u>=.3+n*.6){
                 time-=n*.6
                 phase='stop'
-                worldOffset+=(dir===0?1:-1)*(.245+n*.98)
-            }else if(u>=.3) worldOffset+=(dir===0?1:-1)*.245
+                worldOffset+=(dir===0?1:-1)*strideLength*(.5+2*n)/100
+            }else if(u>=.3) worldOffset+=(dir===0?1:-1)*strideLength/200
         }
         travel(0,2,0)
         travel(3.6,1,4)
@@ -158,42 +170,44 @@ function pose(id,e,t,d=0,bearing=0){
     }
     if(toggle) lit=+(id==='on'?t>=.24:t<.24)
     const hit=id==='hit'?pulse(0,.113,.167,.84,t):0
-    const fall=id==='death'?ease(.12,1.39,t):0
+    const fall=id==='death'?keys(t/1.55,[0,0,.045,.105,.215,.37,.64,.93,1,.954,.974,1,1]):0
     const down=id==='take'?pulse(.05,.77,.96,1.72,t):0
     const interact=id==='use'?pulse(.1,.5,.72,1.13,t):0
     reach=Math.max(down,interact)
     if(!['demo','swap','stow'].includes(id)) moveLamp=+(e>=2)
-    const {feet,sway,world,weight}=gait(phase,time,d)
+    const {feet,sway,world,weight,opposition,drop}=gait(phase,time,d)
     world.y-=worldOffset*100
     for(const f of feet){
-        f.pos=lerp(f.pos,v(f.s*22,55+8*f.s),fall)
+        f.pos=lerp(f.pos,v(f.s*22,55+8*f.s),ease(.14+.07*f.s,1,fall))
     }
-    const yaw=heading+.08*sway+.018*sin(clock)+.22*hit+.29*fall
-    const breath=.023*sin(clock)
-    const core=v(-3.7*sway,-3*weight-13*down+6*hit-37*fall+sin(clock)*1.2)
-    const at=(x,y)=>local(core,yaw,x,y)
-    const head=at(0,-4-5*down+3*hit-3*fall+breath*42)
-    const look=.06*sin(clock)-.14*hit
     const shot=longOut>.5
-    const recoil=pulse(0,.048,.074,shot?.39:.285,recoilTime)
+    const recoil=keys(recoilTime/(shot?.40:.30),shot?[0,1,.89,.55,.2,-.1,-.07,-.02,0]:[0,1,.58,.04,-.13,-.05,0])
+    const shoulderKick=keys((recoilTime-.032)/.41,[0,.8,1,.48,.14,-.08,0])
+    const yaw=heading+.17*hit+.29*fall
+    const tilt=yaw-.19*opposition-.072*sway+.13*shoulderKick
+    const breath=.023*sin(clock)
+    const core=v(-4.1*sway,-3*weight-13*down+6*hit-37*fall+sin(clock)*2.15+drop*2.6+shoulderKick*(shot?7:3))
+    const at=(x,y)=>local(core,yaw,x,y)
+    const head=at(1.7*opposition,-4-5*down+3*hit-3*fall+breath*38-1.5*drop-2*shoulderKick)
+    const look=-.045*opposition-.14*hit
     const mag=pulse(.2,.36,.98,1.17,magTime)
     const load=loadTime>=0?loadTime%.8:-1
     const cancel=(id==='interrupt'||id==='demo')&&loadTime>=.8&&loadTime<1.4&&t<12.6
     const insert=cancel?pulse(0,.22,.24,.6,load):pulse(0,.18,.57,.8,load)
-    const rack=33-14*pulse(.16,.468,.51,.85,pumpTime)
+    const rack=35-18*keys((pumpTime-.16)/.69,[0,.02,.28,.79,1,1,.92,.66,.17,-.04,0])
     const brace=1-aiming+.45*hit+.8*reach+.58*fall
-    const pistol=lerp(at(19,10),at(8+19*brace,-56+26*brace+14*mag+9*recoil),pistolOut)
-    const gun=lerp(at(-16,13),at(12+8*brace,-29+10*brace+6*recoil+33*fall),longOut)
+    const pistol=lerp(at(19,10),at(8+19*brace,-56+26*brace+20*mag+14*recoil),pistolOut)
+    const gun=lerp(at(0,9),at(12+8*brace,-29+10*brace+11*recoil+33*fall),longOut)
     const pa=yaw+1.13*(1-pistolOut)+.54*mag+.78*brace*pistolOut
-    const ga=yaw-1.45*(1-longOut)+.38*insert+(.48*brace+.91*fall)*longOut
+    const ga=yaw-1.57*(1-longOut)+.38*insert+(.48*brace+.91*fall)*longOut
     const arc=sin(PI*longOut)
-    gun.x-=33*arc*cos(yaw)
-    gun.y-=33*arc*sin(yaw)
+    gun.x-=28*arc*cos(yaw)
+    gun.y-=28*arc*sin(yaw)
     const fore=local(gun,ga,-2,-rack)
     const pocket=at(-30,0)
     const port=local(gun,ga,-7,-14)
     const docked=Math.max(moveLamp,reach)
-    const lamp=lerp(at(-15,9),lerp(at(-24,-49+4*sin(clock)),at(-12,-28),docked),lampOut)
+    const lamp=lerp(at(-15,9),lerp(at(-22,-46+2*sin(clock)+3*opposition),at(-12,-28),docked),lampOut)
     const light=local(lamp,yaw,0,-14)
     const muzzle=shot?local(gun,ga,0,-65):local(pistol,pa,0,-25)
     const cardPos=rotate(v(-27,-60),heading)
@@ -201,8 +215,8 @@ function pose(id,e,t,d=0,bearing=0){
     const cardHeld=id==='take'&&t>=.84&&t<1.6
     const arms=[]
     for(const s of [-1,1]){
-        const shoulder=at(s*24,0)
-        let hand=at(s*(37+12*fall),-17+s*20*sway+31*fall)
+        const shoulder=local(core,tilt,s*22,0)
+        let hand=at(s*(32+12*fall)-2.2*sway,-11-s*(22*opposition+4*sway)+31*fall)
         if(s===1){
             hand=lerp(hand,pistol,ease(0,.18,pistolOut))
             hand=lerp(hand,gun,ease(.44,.8,longOut))
@@ -226,12 +240,12 @@ function pose(id,e,t,d=0,bearing=0){
             hand=lerp(hand,panelPos,interact)
         }
         const bend=clamp(1-dist(hand,shoulder)/77)
-        const elbow=local(lerp(shoulder,hand,.48),yaw,s*(7+14*bend),6+9*bend)
+        const elbow=local(lerp(shoulder,hand,.48),yaw,s*(5+8*bend),8+9*bend)
         arms.push({s,shoulder,elbow,hand})
     }
     const shell=!cancel&&load>.17&&load<.55
     const flash=recoilTime>=0&&recoilTime<.084
     const armed=Math.max(pistolOut,longOut)
-    return {feet,world,label,yaw,breath,core,head,look,arms,hit,fall,pistol,gun,pa,ga,pistolOut,longOut,
+    return {feet,world,label,yaw,tilt,lampOut,breath,core,head,look,arms,hit,fall,pistol,gun,pa,ga,pistolOut,longOut,
         lamp,light,lit,muzzle,flash,shot,recoil,mag,shell,fore,rack,insert,cardHeld,cardPos,panelPos,armed}
 }

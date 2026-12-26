@@ -42,7 +42,8 @@ function render(){
     const index=clip.first+frame
     const w=+$('zoom').value*192
     g.clearRect(0,0,576,576)
-    g.imageSmoothingEnabled=false
+    g.imageSmoothingEnabled=true
+    g.imageSmoothingQuality='high'
     g.drawImage(img,index%16*192,Math.floor(index/16)*192,192,192,(576-w)/2,(576-w)/2,w,w)
     $('count').textContent=(frame+1)+' / '+clip.count
     $('time').value=frame
@@ -96,6 +97,7 @@ $('time').oninput=()=>seek(+$('time').value)
 $('light').onchange=()=>$('frame').style.background=$('light').checked?'#e4e7df':''
 $('clip').onchange=$('gear').onchange=$('dir').onchange=load
 $('zoom').onchange=render
+$('clip').value='walk'
 load()
 requestAnimationFrame(tick)
 </script>
