@@ -458,6 +458,13 @@ namespace EmergencyShift
             bool moving = speed >= Mathf.Max(0.001f, locomotionProfile.MinimumMovingSpeed);
             if (moving)
             {
+                // During a compact retreat the creature backs away, still facing the threat.
+                if (AnimateCompactLocomotion && presentation.IsCompactWalking)
+                {
+                    translation = -translation;
+                    distance = -distance;
+                }
+
                 walkPhase = Mathf.Repeat(walkPhase + distance / cycleDistance, 1f);
                 float targetHeading = Mathf.Atan2(translation.y, translation.x) * Mathf.Rad2Deg - 90;
                 heading = Mathf.SmoothDampAngle(heading, targetHeading, ref turnVelocity,
