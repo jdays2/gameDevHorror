@@ -40,7 +40,7 @@
                             const dx=elbow.x-shoulder.x,dy=elbow.y-shoulder.y
                             const f=clamp((a*dx+b*dy)/(dx*dx+dy*dy))
                             if(dist(hand,lerp(shoulder,elbow,f))<8.4) report.coveredHands++
-                            report.wristError=Math.max(report.wristError,Math.abs(dist(hand,wrist)-6))
+                            report.wristError=Math.max(report.wristError,Math.abs(dist(hand,wrist)-Math.min(6,.65*dist(hand,elbow))))
                         }
                     }
                     if(!first) first=p

@@ -211,7 +211,8 @@ function pose(id,e,t,d=0,bearing=0,game=false){
     const brace=1-aiming+.45*hit+.8*reach+.58*fall
     // Player.prefab keeps the authoritative muzzle at (0.16, 0.63), scaled with the held weapon.
     const shortGrip=game?v(16,-39):v(8,-56)
-    const longGrip=game?v(18.4,-48.4):v(12,-29)
+    const longGrip=game?v(18.4,-36):v(12,-29)
+    const barrelLength=game?77.4:65
     const pistol=lerp(at(19,10),at(shortGrip.x+19*brace,shortGrip.y+26*brace+20*mag+14*recoil),pistolOut)
     const gun=lerp(at(0,9),at(longGrip.x+8*brace,longGrip.y+10*brace+11*recoil+33*fall),longOut)
     const pa=yaw+1.13*(1-pistolOut)+.54*mag+.78*brace*pistolOut
@@ -236,7 +237,7 @@ function pose(id,e,t,d=0,bearing=0,game=false){
         torchGrip=e>=2?pulse(0,.16,.64,.8,u):ease(0,.16,u)
     }
     const light=local(lamp,yaw,0,-14)
-    const muzzle=shot?local(gun,ga,0,-65):local(pistol,pa,0,game?-24:-25)
+    const muzzle=shot?local(gun,ga,0,-barrelLength):local(pistol,pa,0,game?-24:-25)
     const cardPos=rotate(v(-27,-60),heading)
     const panelPos=rotate(v(-29,-67),heading)
     const cardHeld=id==='take'&&t>=.84&&t<1.6
@@ -244,7 +245,9 @@ function pose(id,e,t,d=0,bearing=0,game=false){
     for(const s of [-1,1]){
         const shoulder=local(core,tilt,s*22,0)
         const swing=s*(opposition+.16*sway)
-        const empty=at(s*(27-2*swing+12*fall),-15-23*swing+31*fall)
+        // In plan view, relaxed arms hang below the shoulders. Only travel reveals the hands.
+        const activity=Math.abs(swing)
+        const empty=at(s*(24.5+2*activity+12*fall),-26*swing+16*fall)
         let hand=empty
         if(s===1){
             hand=lerp(hand,pistol,ease(0,.18,pistolOut))
@@ -267,7 +270,7 @@ function pose(id,e,t,d=0,bearing=0,game=false){
         }
         const bend=clamp(1-dist(hand,shoulder)/77)
         const inUse=ease(0,14,dist(hand,empty))
-        const freeElbow=at(s*(35-2*swing),5-18*swing)
+        const freeElbow=at(s*(26.5+6*activity),9.5-14*swing)
         const support=longOut*(1-reach)*(1-fall)
         const bent=local(lerp(shoulder,hand,.48),yaw,s*(5+8*bend+5*support),8+9*bend+3*support)
         const elbow=lerp(freeElbow,bent,Math.max(inUse,fall))
@@ -280,5 +283,5 @@ function pose(id,e,t,d=0,bearing=0,game=false){
     const flash=recoilTime>=0&&recoilTime<.084
     const armed=Math.max(pistolOut,longOut)
     return {feet,world,label,yaw,tilt,lampOut,breath,core,head,look,arms,hit,fall,pistol,gun,pa,ga,pistolOut,longOut,
-        strap,socket,clipped,torchGrip,lamp,light,lit,muzzle,flash,shot,recoil,mag,shell,fore,rack,insert,cardHeld,cardPos,panelPos,armed}
+        barrelLength,strap,socket,clipped,torchGrip,lamp,light,lit,muzzle,flash,shot,recoil,mag,shell,fore,rack,insert,cardHeld,cardPos,panelPos,armed}
 }

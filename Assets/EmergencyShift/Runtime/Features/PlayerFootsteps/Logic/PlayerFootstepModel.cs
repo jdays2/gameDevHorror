@@ -18,6 +18,10 @@ namespace EmergencyShift.Features.PlayerFootsteps.Logic
         private float travelled;
         private double nextStep;
         private bool hasPrevious;
+        private bool rightLeading;
+
+        public Vector2 Displacement { get; private set; }
+        public float StridePhase => (rightLeading ? .5f : 0f) + .5f * Mathf.Clamp01(travelled / settings.DistancePerStep);
 
         public PlayerFootstepModel(PlayerFootstepSettings settings, IGameClock clock)
         {
@@ -30,6 +34,7 @@ namespace EmergencyShift.Features.PlayerFootsteps.Logic
             if (!ValidPosition(position) || !float.IsFinite(velocitySquared) || velocitySquared < 0)
             {
                 travelled = 0;
+                Displacement = Vector2.zero;
                 hasPrevious = false;
                 return false;
             }
@@ -41,10 +46,12 @@ namespace EmergencyShift.Features.PlayerFootsteps.Logic
                 return false;
             }
 
-            float distance = Vector2.Distance(position, previous);
+            Vector2 delta = position - previous;
+            float distance = delta.magnitude;
             previous = position;
             if (!canTravel || distance > TeleportDistance)
             {
+                Displacement = Vector2.zero;
                 travelled = 0;
                 return false;
             }
@@ -53,12 +60,14 @@ namespace EmergencyShift.Features.PlayerFootsteps.Logic
             {
                 if (velocitySquared < StationaryVelocitySquared)
                 {
+                    Displacement = Vector2.zero;
                     travelled = 0;
                 }
 
                 return false;
             }
 
+            Displacement = delta;
             travelled += distance;
             if (travelled < settings.DistancePerStep)
             {
@@ -68,6 +77,7 @@ namespace EmergencyShift.Features.PlayerFootsteps.Logic
             double now = clock.Time;
             if (!double.IsFinite(now) || now < 0)
             {
+                Displacement = Vector2.zero;
                 travelled = 0;
                 return false;
             }
@@ -78,6 +88,7 @@ namespace EmergencyShift.Features.PlayerFootsteps.Logic
             }
 
             travelled %= settings.DistancePerStep;
+            rightLeading = !rightLeading;
             nextStep = now + settings.MinimumInterval;
             return true;
         }
@@ -87,6 +98,8 @@ namespace EmergencyShift.Features.PlayerFootsteps.Logic
             previous = position;
             travelled = 0;
             nextStep = 0;
+            Displacement = Vector2.zero;
+            rightLeading = false;
             hasPrevious = true;
         }
 

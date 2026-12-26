@@ -11,6 +11,7 @@ namespace EmergencyShift
         protected int loaded;
         protected WeaponPhase phase;
         protected float operationEnds;
+        protected virtual float OperationSeconds => reloadSeconds;
         protected virtual int SnapshotFormat => 2;
         public override int Loaded => loaded;
         public override int MagazineCapacity => capacity;
@@ -23,6 +24,16 @@ namespace EmergencyShift
             capacity = data.MagazineCapacity;
             reloadSeconds = data.ReloadSeconds;
             loaded = Mathf.Min(TotalAmmo, capacity);
+        }
+
+        public override float OperationProgress(float now)
+        {
+            if (phase == WeaponPhase.Ready || !ValidNow(now))
+            {
+                return 0f;
+            }
+
+            return Mathf.Clamp01(1f - (operationEnds - now) / OperationSeconds);
         }
 
         public override bool CanFire(float now)

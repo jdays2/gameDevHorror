@@ -61,6 +61,7 @@ namespace EmergencyShift
         public int ReserveAmmo => Inventory?.ActiveCycle?.Reserve ?? 0;
         public int MagazineCapacity => Inventory?.ActiveCycle?.MagazineCapacity ?? 0;
         public WeaponPhase Phase => Inventory?.ActiveCycle?.Phase ?? WeaponPhase.Ready;
+        public float OperationProgress => controller?.OperationProgress ?? 0f;
         public int OwnedCount => Inventory?.Count ?? 0;
         public int Damage => Inventory?.ActiveDefinition?.Damage ?? definition.Damage;
         public float ShotInterval => Inventory?.ActiveDefinition?.SecondsBetweenShots ?? definition.SecondsBetweenShots;

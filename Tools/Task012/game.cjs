@@ -24,7 +24,7 @@ module.exports=async function bake(page,save){
             add('Reload',g>=4?'load':'reload',g,g>=4?.8:1.4,g>=4?16:28)
         }
     }
-    const width=192,height=192,columns=20,capacity=400,ppu=76
+    const width=448,height=448,capacity=400,ppu=176
     const sheets=[]
     for(const c of clips){
         const length=c.count*c.dirs.length
@@ -38,15 +38,16 @@ module.exports=async function bake(page,save){
         sheet.clips.push(c)
     }
     for(const sheet of sheets){
-        const result=await page.evaluate(({sheet,width,height,columns,ppu})=>{
+        const result=await page.evaluate(({sheet,width,height,ppu})=>{
             const board=document.createElement('canvas')
-            board.width=width*columns
-            board.height=height*Math.ceil(sheet.total/columns)
+            board.width=width
+            board.height=height
+            const parts=[]
             const g=board.getContext('2d',{willReadFrequently:true})
             g.imageSmoothingQuality='high'
             const hi=document.createElement('canvas')
-            hi.width=width*3
-            hi.height=height*3
+            hi.width=width*2
+            hi.height=height*2
             const art=hi.getContext('2d')
             const pen=brush(art)
             let margin=100
@@ -78,28 +79,61 @@ module.exports=async function bake(page,save){
                         art.resetTransform()
                         art.clearRect(0,0,hi.width,hi.height)
                         art.translate(hi.width/2,hi.height/2)
-                        art.scale(3*ppu/100,3*ppu/100)
+                        art.scale(2*ppu/100,2*ppu/100)
                         pen.paint(r,false,layer)
-                        const x=index%columns*width,y=Math.floor(index/columns)*height
-                        g.drawImage(hi,x,y,width,height)
-                        const bytes=g.getImageData(x,y,width,height).data
+                        g.clearRect(0,0,width,height)
+                        g.drawImage(hi,0,0,width,height)
+                        const bytes=g.getImageData(0,0,width,height).data
+                        let x=width/2,y=height/2,right=x,bottom=y
                         let painted=0
                         for(let j=3;j<bytes.length;j+=4){
                             if(bytes[j]<2) continue
                             const u=(j>>2)%width,w=Math.floor((j>>2)/width)
                             margin=Math.min(margin,u,w,width-1-u,height-1-w)
+                            x=Math.min(x,u)
+                            y=Math.min(y,w)
+                            right=Math.max(right,u)
+                            bottom=Math.max(bottom,w)
                             painted++
                         }
-                        if(margin<2||painted<100||muzzleError>1e-5) throw Error([c.name,c.gear,i,margin,muzzleError].join('/'))
+                        x-=4
+                        y-=4
+                        const partWidth=Math.ceil((right-x+5)/4)*4
+                        const partHeight=Math.ceil((bottom-y+5)/4)*4
+                        parts.push({index,image:g.getImageData(x,y,partWidth,partHeight),px:width/2-x,py:height/2-y})
+                        if(margin<4||painted<100||muzzleError>1e-5) throw Error([c.name,c.gear,i,margin,muzzleError].join('/'))
                     }
                 }
             }
-            return {url:board.toDataURL(),margin,muzzleError}
-        },{sheet,width,height,columns,ppu})
+            // Sort by height for compact block-aligned shelves. The stable index owns the pivot.
+            const rects=[]
+            let x=0,y=0,row=0
+            for(const part of parts.sort((a,b)=>b.image.height-a.image.height)){
+                const {width:w,height:h}=part.image
+                if(x+w>4096){
+                    x=0
+                    y+=row
+                    row=0
+                }
+                row=Math.max(row,h)
+                rects[part.index]=[x,y,w,h,part.px,part.py]
+                x+=w
+            }
+            if(y+row>4096) throw Error('Atlas too tall: '+(y+row))
+            board.width=4096
+            board.height=y+row
+            for(const part of parts){
+                const [x,y]=rects[part.index]
+                g.putImageData(part.image,x,y)
+            }
+            return {url:board.toDataURL(),margin,muzzleError,rects,rows:board.height}
+        },{sheet,width,height,ppu})
+        sheet.rects=result.rects
+        sheet.height=result.rows
         save(path.join(root,sheet.name+'.png'),result.url)
         console.log(sheet.name,sheet.total,result.margin,result.muzzleError)
     }
-    const review=await page.evaluate(async ({sheets,images,width,height,columns})=>{
+    const review=await page.evaluate(async ({sheets,images,ppu})=>{
         const planes=[]
         for(const src of images){
             const texture=new Image()
@@ -124,7 +158,9 @@ module.exports=async function bake(page,save){
                     const k=sheets.findIndex(s=>s.clips.some(c=>c.gear===outfit&&c.name===name))
                     const c=sheets[k].clips.find(c=>c.gear===outfit&&c.name===name)
                     const frame=c.start+n
-                    draw.drawImage(planes[k],frame%columns*width,Math.floor(frame/columns)*height,width,height,-width/2,-height/2,width,height)
+                    const [x,y,w,h,px,py]=sheets[k].rects[frame]
+                    const scale=76/ppu
+                    draw.drawImage(planes[k],x,y,w,h,-px*scale,-py*scale,w*scale,h*scale)
                 }
                 if(j===0){
                     draw.scale(1.55,1.55)
@@ -141,7 +177,7 @@ module.exports=async function bake(page,save){
             }
         }
         return board.toDataURL()
-    },{sheets,images:sheets.map(s=>'data:image/png;base64,'+fs.readFileSync(path.join(root,s.name+'.png')).toString('base64')),width,height,columns})
+    },{sheets,images:sheets.map(s=>'data:image/png;base64,'+fs.readFileSync(path.join(root,s.name+'.png')).toString('base64')),ppu})
     save(path.resolve(__dirname,'../../Docs/Validation/PlayerIsometricTask012/Layers.png'),review)
-    fs.writeFileSync(path.join(root,'Patrol.json'),JSON.stringify({width,height,columns,ppu,sheets},null,2)+'\n')
+    fs.writeFileSync(path.join(root,'Patrol.json'),JSON.stringify({ppu,sheets},null,2).replace(/\[\s+(\d+),\s+(\d+),\s+(\d+),\s+(\d+),\s+(\d+),\s+(\d+)\s+\]/g,'[$1,$2,$3,$4,$5,$6]')+'\n')
 }

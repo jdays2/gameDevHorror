@@ -149,11 +149,11 @@ function brush(g){
     function forearm(rack){
         box(-4.8,-rack-7,9.6,14,1.8,'#a46b43',ink,.85)
     }
-    function longGun(){
+    function longGun(length){
         box(-4,-19,8,35,2,slate)
-        box(-3.1,-64,6.2,48,1.4,black)
-        box(-2.1,-63,4.2,45,1,'#536063',null)
-        box(-3,-65,6,3,.6,black,null)
+        box(-3.1,1-length,6.2,length-17,1.4,black)
+        box(-2.1,2-length,4.2,length-20,1,'#536063',null)
+        box(-3,-length,6,3,.6,black,null)
     }
     function paint(r,rig=false,layer='all'){
         g.lineCap='round'
@@ -174,9 +174,18 @@ function brush(g){
         const gunLayer=fn=>stamp(r.gun,r.ga,fn,1,.32+.68*r.longOut)
         const pistol=()=>stamp(r.pistol,r.pa,()=>handgun(4*r.recoil),1,.4+.6*r.pistolOut)
         const lamp=()=>stamp(r.lamp,r.yaw,()=>light(r.lit))
+        const metal=()=>longGun(r.barrelLength)
+        if(r.longOut>.5){
+            // The butt rests against the jacket, behind both forearms.
+            gunLayer(()=>{
+                const heel=r.barrelLength>65?32:25
+                box(-3.4,8,7,heel-10,1,slate)
+                box(-4.8,heel-9,10,9,2,black)
+            })
+        }
         if(r.longOut<.3){
             gunLayer(()=>forearm(r.rack))
-            gunLayer(longGun)
+            gunLayer(metal)
         }
         if(r.pistolOut<.3) pistol()
         if(r.lampOut<.3) lamp()
@@ -191,7 +200,7 @@ function brush(g){
                 path('M-6 -5Q-3 -7 0 -5L0 5Q-6 8 -6 3Z',slate,ink,.8)
             })
         }
-        if(r.longOut>=.3) gunLayer(longGun)
+        if(r.longOut>=.3) gunLayer(metal)
         if(r.lampOut>=.3) lamp()
         if(r.clipped){
             stamp(r.socket,r.yaw,()=>{

@@ -42,6 +42,8 @@ namespace EmergencyShift
         };
         private IRandomSource random;
         private GroundAudioSurfaceQuery2D surfaces;
+        public Vector2 Displacement => isActiveAndEnabled && controller != null ? controller.Displacement : Vector2.zero;
+        public float StridePhase => controller?.StridePhase ?? 0f;
         public int StepsPlayed
         {
             get; private set;
@@ -104,6 +106,7 @@ namespace EmergencyShift
             if (body != null)
             {
                 controller.Reset(body.position);
+                left = false;
             }
         }
 

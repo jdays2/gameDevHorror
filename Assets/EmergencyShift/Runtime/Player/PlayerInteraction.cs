@@ -67,6 +67,7 @@ namespace EmergencyShift
             CacheComponents();
         }
         public event System.Action<PickupKind> ItemCollected;
+        public event System.Action DoorUsed;
         public IInteractable CurrentTarget
         {
             get; private set;
@@ -227,7 +228,13 @@ namespace EmergencyShift
         bool IInteractionEnvironment.Interact(int index)
         {
             IInteractable target = TargetAt(index);
-            return target != null && target.Interact(this);
+            bool succeeded = target != null && target.Interact(this);
+            if (succeeded && target is Door2D)
+            {
+                DoorUsed?.Invoke();
+            }
+
+            return succeeded;
         }
 
         void IInteractionEnvironment.PresentTarget(int index) => CurrentTarget = TargetAt(index);

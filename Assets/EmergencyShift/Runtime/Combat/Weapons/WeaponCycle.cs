@@ -45,6 +45,7 @@ namespace EmergencyShift
         public virtual int MagazineCapacity => 0;
         public int Reserve => TotalAmmo - Loaded;
         public virtual WeaponPhase Phase => WeaponPhase.Ready;
+        public virtual float OperationProgress(float now) => 0f;
         public virtual bool HasReadyRound => TotalAmmo > 0;
         public bool CanDryFire => !HasReadyRound && Phase == WeaponPhase.Ready;
         public virtual bool CanHolster => true;

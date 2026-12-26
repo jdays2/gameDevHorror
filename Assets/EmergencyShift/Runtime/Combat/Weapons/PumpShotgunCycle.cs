@@ -9,6 +9,7 @@ namespace EmergencyShift
         private readonly PumpShotgunSettings profile;
         private float pumpCueAt;
         private bool cuePending;
+        protected override float OperationSeconds => phase == WeaponPhase.Pumping ? profile.PumpSeconds : base.OperationSeconds;
         protected override int SnapshotFormat => 1;
         public override bool CanHolster => phase != WeaponPhase.Pumping;
         public override bool EjectsOnShot => false;

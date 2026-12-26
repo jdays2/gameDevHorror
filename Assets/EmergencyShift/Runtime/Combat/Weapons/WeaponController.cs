@@ -15,6 +15,7 @@ namespace EmergencyShift
         private bool disposed;
         private float Now => (float)clock.Time;
         public WeaponInventory Inventory => model.Inventory;
+        public float OperationProgress => Inventory.ActiveCycle?.OperationProgress(Now) ?? 0f;
         public int ShotsFired => model.ShotsFired;
         public WeaponShotPlan LastShot => model.LastShot;
         public event Action SelectionChanged;
